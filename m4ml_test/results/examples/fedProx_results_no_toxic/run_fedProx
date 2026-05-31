@@ -1,0 +1,860 @@
+🎊 Successfully started run 2768277081136775000
+      Start `flwr-serverapp` process
+Successfully installed fedprox to /root/.flwr/apps/itsmaddox-j.fedprox.1.0.0.b081a6cf.
+ Experiment Config ###
+{
+ {
+ "FedProx",
+ 100,
+ 0.75,
+ 0.0,
+ 0,
+ 10,
+ 10,
+ 0.0,
+ 0.03,
+ 1.0,
+ 1000
+    },
+ {
+ "ylecun/mnist",
+ true,
+ 2,
+ 10,
+ 5,
+ 42,
+ 1.0,
+ 2.0,
+ 0.1,
+ 10
+    },
+ {
+ false
+    },
+ {
+ "LogisticRegression",
+ 10
+    }
+}
+ Experiment Config ###
+ You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+      Starting Flower ServerApp, config: num_rounds=100, no round_timeout
+      
+      [INIT]
+      Using initial global parameters provided by strategy
+      Starting evaluation of initial global parameters
+      initial parameters (loss, other metrics): 0.247400750041008, {'accuracy': 0.0775}
+      
+      [ROUND 1]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+   No fit_metrics_aggregation_fn provided
+      fit progress: (1, 0.22727245806455612, {'accuracy': 0.2081}, 12.790139532997273)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 2]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (2, 0.18035090234279633, {'accuracy': 0.3807}, 26.045220621017506)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 3]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (3, 0.15868963650465012, {'accuracy': 0.5171}, 39.60605945502175)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 4]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (4, 0.14409417561888696, {'accuracy': 0.4922}, 52.839856674021576)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 5]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (5, 0.19106862419247628, {'accuracy': 0.3096}, 65.98297615299816)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 6]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (6, 0.1171462501525879, {'accuracy': 0.6179}, 78.9606365240179)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 7]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (7, 0.1260720296472311, {'accuracy': 0.556}, 91.82205633301055)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 8]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (8, 0.10087960509061814, {'accuracy': 0.6781}, 111.9899887170177)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 9]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (9, 0.12392011179029941, {'accuracy': 0.5537}, 125.25613322699792)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 10]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (10, 0.09805755958110095, {'accuracy': 0.6312}, 138.39487522401032)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 11]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (11, 0.08458170824497938, {'accuracy': 0.7123}, 151.3161697650212)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 12]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 21 results and 1 failures
+      fit progress: (12, 0.09252994748204947, {'accuracy': 0.6932}, 164.16527628101176)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 13]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 21 results and 1 failures
+      fit progress: (13, 0.08906677496433259, {'accuracy': 0.7177}, 177.02902943702065)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 14]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (14, 0.09479196864217519, {'accuracy': 0.6296}, 190.46502651201445)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 15]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (15, 0.08803613830506801, {'accuracy': 0.6652}, 206.33168665200355)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 16]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (16, 0.07768314792364836, {'accuracy': 0.75}, 220.58456173102604)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 17]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (17, 0.06811868958622218, {'accuracy': 0.8143}, 233.4118078770116)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 18]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (18, 0.06602502232193946, {'accuracy': 0.8166}, 246.5123260030232)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 19]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (19, 0.06348642514199018, {'accuracy': 0.8239}, 258.04240436901455)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 20]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (20, 0.06955526212751866, {'accuracy': 0.769}, 269.13583723502234)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 21]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (21, 0.07075216961354017, {'accuracy': 0.755}, 279.0048251039989)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 22]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (22, 0.0732122432641685, {'accuracy': 0.7668}, 291.830065873015)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 23]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (23, 0.07827819734066725, {'accuracy': 0.722}, 304.7504831030092)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 24]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (24, 0.05732473369091749, {'accuracy': 0.8524}, 318.5400564020092)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 25]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (25, 0.06966348364874721, {'accuracy': 0.7615}, 331.348300586018)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 26]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (26, 0.06708915232717991, {'accuracy': 0.7679}, 343.38252149600885)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 27]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (27, 0.06868763888329267, {'accuracy': 0.7835}, 356.6381639169995)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 28]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (28, 0.06924615563899279, {'accuracy': 0.7716}, 369.4515652070113)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 29]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (29, 0.05468752554580569, {'accuracy': 0.8475}, 382.52273064802284)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 30]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (30, 0.05332924119830131, {'accuracy': 0.8478}, 401.1400699590158)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 31]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (31, 0.0525991370998323, {'accuracy': 0.8557}, 414.2807028510142)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 32]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (32, 0.061838953128457066, {'accuracy': 0.8015}, 437.5964433019981)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 33]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (33, 0.07091862545907497, {'accuracy': 0.7556}, 450.43135329100187)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 34]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (34, 0.06151412806734443, {'accuracy': 0.8158}, 463.26087055401877)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 35]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (35, 0.052384578163921836, {'accuracy': 0.8515}, 477.7520866510167)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 36]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (36, 0.054820824210345745, {'accuracy': 0.8446}, 490.8058607180137)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 37]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (37, 0.054592748782783744, {'accuracy': 0.8416}, 503.63451047299895)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 38]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (38, 0.05525265039205551, {'accuracy': 0.8429}, 516.5048570060171)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 39]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (39, 0.05181623430922627, {'accuracy': 0.8545}, 529.3497360510228)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 40]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (40, 0.05954501511603594, {'accuracy': 0.8032}, 540.2911747870094)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 41]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (41, 0.05745631087385118, {'accuracy': 0.8187}, 550.2852677630144)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 42]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (42, 0.062443917027115825, {'accuracy': 0.7957}, 562.092339098017)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 43]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (43, 0.07921461991555989, {'accuracy': 0.6927}, 574.9630726970208)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 44]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 21 results and 1 failures
+      fit progress: (44, 0.0492372401740402, {'accuracy': 0.8548}, 585.7218677909987)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 45]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (45, 0.05215253754556179, {'accuracy': 0.8493}, 597.2894153060042)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 46]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (46, 0.053934822222590446, {'accuracy': 0.8371}, 608.2169100370083)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 47]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (47, 0.07064643610790372, {'accuracy': 0.7267}, 621.0151141470124)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 48]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (48, 0.0562933386079967, {'accuracy': 0.7979}, 633.8206141620176)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 49]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (49, 0.057307810551300645, {'accuracy': 0.8015}, 646.635428884998)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 50]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (50, 0.04852911371812224, {'accuracy': 0.8543}, 659.453450578003)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 51]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (51, 0.04959289374444634, {'accuracy': 0.8405}, 670.0020470420131)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 52]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (52, 0.05106943168193102, {'accuracy': 0.8445}, 684.8788357840094)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 53]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 21 results and 1 failures
+      fit progress: (53, 0.0491533713106066, {'accuracy': 0.8536}, 697.7180737450253)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 54]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (54, 0.05365878150016069, {'accuracy': 0.8295}, 710.8622074400191)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 55]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (55, 0.049206363781541584, {'accuracy': 0.8568}, 723.7278105040023)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 56]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 21 results and 1 failures
+      fit progress: (56, 0.04361722198911011, {'accuracy': 0.8793}, 736.5827630490239)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 57]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (57, 0.046226997351646426, {'accuracy': 0.8603}, 749.4621684919985)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 58]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (58, 0.046204105051234366, {'accuracy': 0.8626}, 762.3130510330084)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 59]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (59, 0.046263822621852156, {'accuracy': 0.8625}, 777.8344944280107)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 60]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (60, 0.04855388588700443, {'accuracy': 0.8535}, 790.6668643350131)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 61]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (61, 0.04583450133148581, {'accuracy': 0.8659}, 805.5260872020153)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 62]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (62, 0.051364193998277186, {'accuracy': 0.8385}, 818.6936307980213)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 63]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (63, 0.0569766276717186, {'accuracy': 0.8059}, 831.6398490120191)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 64]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (64, 0.04615217159837484, {'accuracy': 0.8632}, 844.4644810120226)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 65]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (65, 0.04432380945086479, {'accuracy': 0.8735}, 855.5256243949989)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 66]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (66, 0.04554996145106852, {'accuracy': 0.8666}, 866.3878119060246)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 67]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (67, 0.049343272064626215, {'accuracy': 0.848}, 879.4927000850148)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 68]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (68, 0.04727367103509605, {'accuracy': 0.8578}, 900.6606059190235)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 69]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (69, 0.04654791198149323, {'accuracy': 0.861}, 913.4667914420133)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 70]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (70, 0.043371079432591796, {'accuracy': 0.8745}, 925.1063883180032)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 71]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (71, 0.043113779194653035, {'accuracy': 0.8739}, 936.1497594130051)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 72]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (72, 0.052032263784855606, {'accuracy': 0.8291}, 948.7807545700052)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 73]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (73, 0.06015935115590692, {'accuracy': 0.7915}, 961.6000019250205)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 74]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (74, 0.06200741862133145, {'accuracy': 0.7837}, 975.6138624970044)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 75]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (75, 0.048518424155563115, {'accuracy': 0.8493}, 985.9197182240023)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 76]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (76, 0.04609883905164897, {'accuracy': 0.8659}, 1000.5954888170236)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 77]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (77, 0.04411565426066518, {'accuracy': 0.8736}, 1014.7985459020128)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 78]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (78, 0.049716596361249685, {'accuracy': 0.8394}, 1027.6411394020251)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 79]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (79, 0.06052500379784033, {'accuracy': 0.782}, 1046.4255831030023)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 80]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (80, 0.0464237609969452, {'accuracy': 0.8526}, 1059.2920454690175)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 81]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (81, 0.04334263845924288, {'accuracy': 0.8743}, 1072.7400023110094)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 82]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (82, 0.04470365938581526, {'accuracy': 0.8651}, 1085.5992141110182)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 83]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (83, 0.044364823427796365, {'accuracy': 0.8678}, 1098.462935700023)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 84]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (84, 0.04913787087388337, {'accuracy': 0.8408}, 1111.3152874110092)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 85]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (85, 0.04480980996824801, {'accuracy': 0.8669}, 1124.1799611290044)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 86]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (86, 0.04270774701312184, {'accuracy': 0.8769}, 1136.9921964530076)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 87]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (87, 0.04206085020788014, {'accuracy': 0.8794}, 1149.8356371960253)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 88]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (88, 0.04397241713628173, {'accuracy': 0.8726}, 1162.698325171019)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 89]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (89, 0.047948551408946515, {'accuracy': 0.8513}, 1175.4946881869982)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 90]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (90, 0.05050183542072773, {'accuracy': 0.8417}, 1188.305639099999)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 91]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (91, 0.04694166509471834, {'accuracy': 0.8562}, 1201.1892065440188)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 92]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (92, 0.046630781461670996, {'accuracy': 0.8573}, 1214.0424133650085)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 93]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (93, 0.0542120362771675, {'accuracy': 0.8242}, 1226.9165923490073)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 94]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (94, 0.05291583322100341, {'accuracy': 0.8276}, 1248.1200473350182)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 95]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 21 results and 1 failures
+      fit progress: (95, 0.04154704263135791, {'accuracy': 0.8797}, 1260.9301412799978)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 96]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (96, 0.04430884760953486, {'accuracy': 0.8671}, 1272.3664217690239)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 97]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (97, 0.039236304615437985, {'accuracy': 0.8879}, 1283.291435578023)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 98]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (98, 0.04209099643919617, {'accuracy': 0.8745}, 1304.4617305069987)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 99]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (99, 0.04444984094053507, {'accuracy': 0.8697}, 1324.2199464389996)
+      configure_evaluate: no clients selected, skipping evaluation
+      
+      [ROUND 100]
+      configure_fit: strategy sampled 22 clients (out of 30)
+      aggregate_fit: received 22 results and 0 failures
+      fit progress: (100, 0.04835018417984247, {'accuracy': 0.8454}, 1337.0536711220047)
+      configure_evaluate: no clients selected, skipping evaluation
+      Results saver function provided. Executing
+      ................
+Using default filename
+ /root/.flwr/apps/itsmaddox-j.fedprox.1.0.0.b081a6cf/results/mnist/FedProx/powerlaw_C=1000_B=10_E=10_R=100_mu=1.0_strag=0.0/results.pkl
+      
+      [SUMMARY]
+      Run finished 100 round(s) in 1337.05s
+      	History (loss, centralized):
+      		round 0: 0.247400750041008
+      		round 1: 0.22727245806455612
+      		round 2: 0.18035090234279633
+      		round 3: 0.15868963650465012
+      		round 4: 0.14409417561888696
+      		round 5: 0.19106862419247628
+      		round 6: 0.1171462501525879
+      		round 7: 0.1260720296472311
+      		round 8: 0.10087960509061814
+      		round 9: 0.12392011179029941
+      		round 10: 0.09805755958110095
+      		round 11: 0.08458170824497938
+      		round 12: 0.09252994748204947
+      		round 13: 0.08906677496433259
+      		round 14: 0.09479196864217519
+      		round 15: 0.08803613830506801
+      		round 16: 0.07768314792364836
+      		round 17: 0.06811868958622218
+      		round 18: 0.06602502232193946
+      		round 19: 0.06348642514199018
+      		round 20: 0.06955526212751866
+      		round 21: 0.07075216961354017
+      		round 22: 0.0732122432641685
+      		round 23: 0.07827819734066725
+      		round 24: 0.05732473369091749
+      		round 25: 0.06966348364874721
+      		round 26: 0.06708915232717991
+      		round 27: 0.06868763888329267
+      		round 28: 0.06924615563899279
+      		round 29: 0.05468752554580569
+      		round 30: 0.05332924119830131
+      		round 31: 0.0525991370998323
+      		round 32: 0.061838953128457066
+      		round 33: 0.07091862545907497
+      		round 34: 0.06151412806734443
+      		round 35: 0.052384578163921836
+      		round 36: 0.054820824210345745
+      		round 37: 0.054592748782783744
+      		round 38: 0.05525265039205551
+      		round 39: 0.05181623430922627
+      		round 40: 0.05954501511603594
+      		round 41: 0.05745631087385118
+      		round 42: 0.062443917027115825
+      		round 43: 0.07921461991555989
+      		round 44: 0.0492372401740402
+      		round 45: 0.05215253754556179
+      		round 46: 0.053934822222590446
+      		round 47: 0.07064643610790372
+      		round 48: 0.0562933386079967
+      		round 49: 0.057307810551300645
+      		round 50: 0.04852911371812224
+      		round 51: 0.04959289374444634
+      		round 52: 0.05106943168193102
+      		round 53: 0.0491533713106066
+      		round 54: 0.05365878150016069
+      		round 55: 0.049206363781541584
+      		round 56: 0.04361722198911011
+      		round 57: 0.046226997351646426
+      		round 58: 0.046204105051234366
+      		round 59: 0.046263822621852156
+      		round 60: 0.04855388588700443
+      		round 61: 0.04583450133148581
+      		round 62: 0.051364193998277186
+      		round 63: 0.0569766276717186
+      		round 64: 0.04615217159837484
+      		round 65: 0.04432380945086479
+      		round 66: 0.04554996145106852
+      		round 67: 0.049343272064626215
+      		round 68: 0.04727367103509605
+      		round 69: 0.04654791198149323
+      		round 70: 0.043371079432591796
+      		round 71: 0.043113779194653035
+      		round 72: 0.052032263784855606
+      		round 73: 0.06015935115590692
+      		round 74: 0.06200741862133145
+      		round 75: 0.048518424155563115
+      		round 76: 0.04609883905164897
+      		round 77: 0.04411565426066518
+      		round 78: 0.049716596361249685
+      		round 79: 0.06052500379784033
+      		round 80: 0.0464237609969452
+      		round 81: 0.04334263845924288
+      		round 82: 0.04470365938581526
+      		round 83: 0.044364823427796365
+      		round 84: 0.04913787087388337
+      		round 85: 0.04480980996824801
+      		round 86: 0.04270774701312184
+      		round 87: 0.04206085020788014
+      		round 88: 0.04397241713628173
+      		round 89: 0.047948551408946515
+      		round 90: 0.05050183542072773
+      		round 91: 0.04694166509471834
+      		round 92: 0.046630781461670996
+      		round 93: 0.0542120362771675
+      		round 94: 0.05291583322100341
+      		round 95: 0.04154704263135791
+      		round 96: 0.04430884760953486
+      		round 97: 0.039236304615437985
+      		round 98: 0.04209099643919617
+      		round 99: 0.04444984094053507
+      		round 100: 0.04835018417984247
+      	History (metrics, centralized):
+      	{'accuracy': [(0, 0.0775),
+      	              (1, 0.2081),
+      	              (2, 0.3807),
+      	              (3, 0.5171),
+      	              (4, 0.4922),
+      	              (5, 0.3096),
+      	              (6, 0.6179),
+      	              (7, 0.556),
+      	              (8, 0.6781),
+      	              (9, 0.5537),
+      	              (10, 0.6312),
+      	              (11, 0.7123),
+      	              (12, 0.6932),
+      	              (13, 0.7177),
+      	              (14, 0.6296),
+      	              (15, 0.6652),
+      	              (16, 0.75),
+      	              (17, 0.8143),
+      	              (18, 0.8166),
+      	              (19, 0.8239),
+      	              (20, 0.769),
+      	              (21, 0.755),
+      	              (22, 0.7668),
+      	              (23, 0.722),
+      	              (24, 0.8524),
+      	              (25, 0.7615),
+      	              (26, 0.7679),
+      	              (27, 0.7835),
+      	              (28, 0.7716),
+      	              (29, 0.8475),
+      	              (30, 0.8478),
+      	              (31, 0.8557),
+      	              (32, 0.8015),
+      	              (33, 0.7556),
+      	              (34, 0.8158),
+      	              (35, 0.8515),
+      	              (36, 0.8446),
+      	              (37, 0.8416),
+      	              (38, 0.8429),
+      	              (39, 0.8545),
+      	              (40, 0.8032),
+      	              (41, 0.8187),
+      	              (42, 0.7957),
+      	              (43, 0.6927),
+      	              (44, 0.8548),
+      	              (45, 0.8493),
+      	              (46, 0.8371),
+      	              (47, 0.7267),
+      	              (48, 0.7979),
+      	              (49, 0.8015),
+      	              (50, 0.8543),
+      	              (51, 0.8405),
+      	              (52, 0.8445),
+      	              (53, 0.8536),
+      	              (54, 0.8295),
+      	              (55, 0.8568),
+      	              (56, 0.8793),
+      	              (57, 0.8603),
+      	              (58, 0.8626),
+      	              (59, 0.8625),
+      	              (60, 0.8535),
+      	              (61, 0.8659),
+      	              (62, 0.8385),
+      	              (63, 0.8059),
+      	              (64, 0.8632),
+      	              (65, 0.8735),
+      	              (66, 0.8666),
+      	              (67, 0.848),
+      	              (68, 0.8578),
+      	              (69, 0.861),
+      	              (70, 0.8745),
+      	              (71, 0.8739),
+      	              (72, 0.8291),
+      	              (73, 0.7915),
+      	              (74, 0.7837),
+      	              (75, 0.8493),
+      	              (76, 0.8659),
+      	              (77, 0.8736),
+      	              (78, 0.8394),
+      	              (79, 0.782),
+      	              (80, 0.8526),
+      	              (81, 0.8743),
+      	              (82, 0.8651),
+      	              (83, 0.8678),
+      	              (84, 0.8408),
+      	              (85, 0.8669),
+      	              (86, 0.8769),
+      	              (87, 0.8794),
+      	              (88, 0.8726),
+      	              (89, 0.8513),
+      	              (90, 0.8417),
+      	              (91, 0.8562),
+      	              (92, 0.8573),
+      	              (93, 0.8242),
+      	              (94, 0.8276),
+      	              (95, 0.8797),
+      	              (96, 0.8671),
+      	              (97, 0.8879),
+      	              (98, 0.8745),
+      	              (99, 0.8697),
+      	              (100, 0.8454)]}
+      
+      

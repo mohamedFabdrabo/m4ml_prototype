@@ -1,0 +1,21 @@
+# Ignore Gradle project-specific cache directory
+.gradle
+gradle
+*.bat
+gradlew
+*.swp
+lib/resources/
+lib/bin/
+app/bin/
+.vim/
+*.npz
+TODO
+deployment/cifar-10-batches-py/__pycache__/
+deployment/cifar-10-batches-py/data/
+deployment/env/
+
+# Ignore Gradle build output directory
+build
+
+# Ignore Kotlin plugin data
+.kotlin

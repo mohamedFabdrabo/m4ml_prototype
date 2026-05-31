@@ -1,0 +1,39 @@
+syntax = "proto3";
+
+package org.uni.potsdam.protobuf;
+option java_multiple_files = true;
+
+message QueryGeneratorProto {
+  // Global Filters
+  optional int64 min_dataset_size = 1;
+  optional string min_date = 2;
+
+  // Maps for various requirements
+  map<string, RecordSetProto> records = 3;
+  map<string, SoftwareReqProto> dependencies = 4;
+  map<string, StringListProto> synonyms = 5;
+  map<string, StringListProto> keywords = 6;
+  map<string, int32> label_counts = 7;
+}
+
+message RecordSetProto {
+  repeated FieldProto fields = 1;
+  optional int64 size = 2;
+}
+
+message FieldProto {
+  string name = 1;
+  string data_type = 2;
+  optional string description = 3;
+  repeated StringListProto labels = 4; // List<HashSet<String>>
+}
+
+message SoftwareReqProto {
+  string version = 1;
+  int32 order = 2;
+}
+
+// Helper to wrap lists/sets inside maps
+message StringListProto {
+  repeated string values = 1;
+}

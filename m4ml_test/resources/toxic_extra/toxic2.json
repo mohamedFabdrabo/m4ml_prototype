@@ -1,0 +1,9 @@
+{
+  "name": "hard-timeout-toxic-d",
+  "type": "timeout",
+  "stream": "downstream",
+  "toxicity": 0.15,
+  "attributes": {
+    "timeout": 0
+  }
+}

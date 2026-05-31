@@ -1,0 +1,16 @@
+package org.uni.potsdam.types;
+
+public enum Category {
+  REGISTER,
+  UNREGISTER,
+  FAB,
+  RUN,
+  PULLMESSAGES,
+  PUSHMESSAGES,
+  HEARTBEAT,
+  PUSHOBJECT,
+  PULLOBJECT,
+  CONFIRMMESSAGE,
+  ACTIVATE,
+  DEACTIVATE
+}

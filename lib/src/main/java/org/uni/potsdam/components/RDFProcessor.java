@@ -1,0 +1,124 @@
+package org.uni.potsdam.components;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayDeque;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Queue;
+import java.util.Set;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.BlockingQueue;
+import java.util.stream.Collectors;
+
+import org.apache.jena.rdf.model.Model;
+import org.apache.jena.sparql.core.Var;
+import org.apache.jena.sparql.engine.binding.Binding;
+import org.apache.jena.sparql.engine.binding.BindingFactory;
+import org.apache.jena.sparql.syntax.ElementData;
+import org.apache.jena.sparql.syntax.ElementVisitorBase;
+import org.apache.jena.sparql.syntax.ElementWalker;
+import org.uni.potsdam.rdf.SynonymManager;
+import org.apache.jena.graph.NodeFactory;
+import org.apache.jena.query.Query;
+import org.apache.jena.query.QueryExecution;
+import org.apache.jena.query.QueryExecutionFactory;
+import org.apache.jena.query.QueryFactory;
+import org.apache.jena.query.ResultSet;
+
+public abstract class RDFProcessor extends AbstractComponent {
+
+  public static String SC = "https://schema.org/";
+  private static int MESSAGE_CAPACITY = 10;
+  private static String attributeQuery = """
+    PREFIX sc: <https://schema.org/>
+    SELECT ?rawName ?type
+    WHERE {
+    ?dataset a sc:Dataset .
+    ?dataset sc:recordSet/sc:field ?field .
+    ?field sc:name ?rawName ;
+           sc:dataType ?type .
+    }
+    """;
+
+  public class QueryInfo{
+    public Query query;
+    public String id;
+    public Instant creationTime;
+    public HashMap<String,Integer> rootHashCodeMap = new HashMap<>();
+    QueryInfo(Query query,String id,Instant creationTime) {
+      this.query = query;
+      this.id = id;
+      this.creationTime = creationTime;
+    }
+  }
+
+  public BlockingQueue<QueryInfo> queryQueue;
+  public Duration maxTTL;
+
+  public RDFProcessor(String hostRBMQ,int portRBMQ,Duration maxTTL) {
+    super(hostRBMQ,portRBMQ);
+    queryQueue = new ArrayBlockingQueue<>(MESSAGE_CAPACITY);
+    this.maxTTL = maxTTL;
+  }
+
+  public Queue<String> applyQuery(QueryInfo info,Model model) {
+    Queue<String> result = new ArrayDeque<>();
+    try(QueryExecution qexec = QueryExecutionFactory.create(info.query,model)) {
+      ResultSet set =  qexec.execSelect();
+      while(set.hasNext()) {
+        result.add(set.next().get("val").toString());
+      }
+    } catch(Exception e) {
+      log.error(e.getCause().toString());
+    }
+    return result;
+  }
+
+  public void embedSynonyms(QueryInfo info,SynonymManager synonymManager) {
+
+    ElementWalker.walk(info.query.getQueryPattern(), new ElementVisitorBase() {
+      @Override
+      public void visit(ElementData el) {
+
+        // 1. Ensure the variables match
+        Var varRaw = Var.alloc("rawName");
+        Var varCanonical = Var.alloc("canonicalName");
+        List<Binding> bindings = el.getRows();
+        Set<String> attributes = bindings.stream().map(binding -> binding.get("rawName").getLiteralLexicalForm()).collect(Collectors.toSet());
+        for (String attribute : attributes) {
+          String root = synonymManager.processIncomingString(attribute);
+          if(!info.rootHashCodeMap.containsKey(root)) {
+            info.rootHashCodeMap.put(root,0);
+          }
+          if(info.rootHashCodeMap.get(root) != synonymManager.rootChangeMap.get(root)) {
+            List<String> synonyms = synonymManager.getSynonymsForTerm(root);
+            for(String synonym : synonyms) {
+              if(!attributes.contains(synonym)) {
+                bindings.add( BindingFactory.binding(
+                  varRaw, NodeFactory.createLiteralString(synonym),
+                  varCanonical, NodeFactory.createLiteralString(attribute)
+                ));
+              }
+            }
+            info.rootHashCodeMap.put(root,synonymManager.rootChangeMap.get(root));
+          }
+        }
+      }
+    });
+  }
+
+  public Set<String> extractAttributes(Model model) {
+    Set<String> attributesList = new HashSet<>();
+    Query query = QueryFactory.create(attributeQuery);
+    try (QueryExecution qexec = QueryExecutionFactory.create(query, model)) {
+      qexec.execSelect()
+        .forEachRemaining(
+          soln -> attributesList.add(soln.get("rawName").toString())
+        );
+    }
+    return attributesList;
+  }
+
+}

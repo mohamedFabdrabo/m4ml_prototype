@@ -1,0 +1,125 @@
+name: fedprox_node
+services:
+  rabbitmq:
+    image: rabbit_plug:management
+    build:
+      context: ../dockerfiles/
+      dockerfile: Dockerfile_rabbit
+    container_name: rabbitmq
+    networks:
+    - flwr-network
+
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:latest
+    container_name: toxiproxy
+    networks:
+    - flwr-network
+    depends_on:
+    - rabbitmq
+    volumes:
+    - ../resources/proxies.json:/config/toxiproxy.json
+    command:
+      - "-proxy-metrics=true"
+      - "-runtime-metrics=true"
+      - "-host=0.0.0.0"
+      - "-config=/config/toxiproxy.json"
+
+  toxiproxy_side_car:
+    image: alpine/curl:8.19.0
+    container_name: toxiproxy_side_car
+    networks:
+    - flwr-network
+    volumes:
+    - ../resources/toxics/:/config/toxics
+    depends_on:
+      toxiproxy:
+        condition: service_started
+    entrypoint: >
+      sh -c "
+      while ! wget -q --spider http://toxiproxy:8474/version; do
+        sleep 0.5;
+      done;
+      for file in /config/toxics/*.json; do
+        curl -i -X POST http://toxiproxy:8474/proxies/rabbitmq-proxy/toxics -H 'Content-Type: application/json' -d @\"$$file\"
+      done
+      "
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    depends_on:
+    - toxiproxy
+    volumes:
+    - ../resources/prometheus.yml:/etc/prometheus/prometheus.yml
+    networks:
+    - flwr-network
+
+  monitor:
+    image: flower_fedprox:v1.0
+    container_name: monitor
+    build:
+      context: ../dockerfiles/
+      dockerfile: Dockerfile_fedprox
+    networks:
+    - flwr-network
+    depends_on:
+    - rabbitmq
+    environment:
+    - JAVA_TOOL_OPTIONS=-Xmx512m
+    volumes:
+    - ../flower/config.toml:/root/.flwr/config.toml
+    - ../../app/build/install/app:/opt/japp
+    command: bash -c "/opt/japp/bin/app monitor --rbmq-host=rabbitmq --strictness=0.80
+      --max-synonyms=10"
+  superlink:
+    image: flower_fedprox:v1.0
+    container_name: superlink
+    depends_on:
+    - rabbitmq
+    networks:
+    - flwr-network
+    environment:
+    - JAVA_TOOL_OPTIONS=-Xmx512m
+    volumes:
+    - ../flower/config.toml:/root/.flwr/config.toml
+    - ../resources/example_query.rq:/opt/query.rq
+    - ../../app/build/install/app:/opt/japp
+    - ../baselines/fedprox:/flower/baselines/fedprox
+    deploy:
+      resources:
+        reservations:
+          cpus: '2.0'
+          memory: 2.0G
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: bash -c "/opt/japp/bin/app server --rbmq-host=rabbitmq --query-path=/opt/query.rq; exit 1"
+  supernode:
+    image: flower_fedprox:v1.0
+    networks:
+    - flwr-network
+    depends_on:
+    - toxiproxy
+    environment:
+    - JAVA_TOOL_OPTIONS=-Xmx512m
+    volumes:
+    - ../../app/build/install/app:/opt/japp
+    - ../resources/test.ttl:/opt/model.ttl
+    deploy:
+      mode: replicated
+      replicas: 30
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2.0G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl"
+networks:
+  flwr-network: null

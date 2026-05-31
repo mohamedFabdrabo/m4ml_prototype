@@ -1,0 +1,46 @@
+PREFIX cr: <http://mlcommons.org/croissant/>
+PREFIX sc: <https://schema.org/>
+                                                                                                   
+[ a                sc:Dataset;
+  sc:conformsTo    "http://mlcommons.org/croissant/1.0";
+  sc:name          "CIFAR10-10-Partition";
+  sc:recordSet     [ a               cr:RecordSet;
+                     sc:description  "Validation subset";
+                     sc:field        [ a             cr:Field;
+                                       sc:dataType   sc:Integer;
+                                       sc:itemCount  "10"^^<http://www.w3.org/2001/XMLSchema#int>;
+                                       sc:name       "label";
+                                       sc:source     [ sc:extract  [ sc:column  "label" ]
+                                                     ]
+                                     ];
+                     sc:field        [ a            cr:Field;
+                                       sc:dataType  sc:ImageObject;
+                                       sc:name      "image";
+                                       sc:source    [ sc:description  "(32,32,3) uint8";
+                                                      sc:extract      [ sc:column  "data" ]
+                                                    ]
+                                     ];
+                     sc:name         "validation";
+                     sc:sampleSize   "700"^^<http://www.w3.org/2001/XMLSchema#long>
+                   ];
+  sc:recordSet     [ a               cr:RecordSet;
+                     sc:description  "Training subset";
+                     sc:field        [ a             cr:Field;
+                                       sc:dataType   sc:Integer;
+                                       sc:itemCount  "10"^^<http://www.w3.org/2001/XMLSchema#int>;
+                                       sc:keywords   "animals" , "objects";
+                                       sc:name       "label";
+                                       sc:source     [ sc:extract  [ sc:column  "label" ]
+                                                     ]
+                                     ];
+                     sc:field        [ a            cr:Field;
+                                       sc:dataType  sc:ImageObject;
+                                       sc:name      "image";
+                                       sc:source    [ sc:description  "(32,32,3) uint8";
+                                                      sc:extract      [ sc:column  "data" ]
+                                                    ]
+                                     ];
+                     sc:name         "train";
+                     sc:sampleSize   "700"^^<http://www.w3.org/2001/XMLSchema#long>
+                   ]
+] .

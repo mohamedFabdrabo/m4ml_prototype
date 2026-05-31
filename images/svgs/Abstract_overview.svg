@@ -1,0 +1,361 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Created with Inkscape (http://www.inkscape.org/) -->
+
+<svg
+   width="574.10913mm"
+   height="343.77106mm"
+   viewBox="0 0 2169.8614 1299.2922"
+   version="1.1"
+   id="svg1"
+   inkscape:version="1.4.3 (fcd0343856, 2026-01-01)"
+   sodipodi:docname="Abstract_overview.svg"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview
+     id="namedview1"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:document-units="mm"
+     inkscape:zoom="0.54491567"
+     inkscape:cx="1122.192"
+     inkscape:cy="621.19703"
+     inkscape:window-width="1912"
+     inkscape:window-height="1040"
+     inkscape:window-x="4"
+     inkscape:window-y="1079"
+     inkscape:window-maximized="0"
+     inkscape:current-layer="layer1">
+    <inkscape:page
+       x="0"
+       y="0"
+       width="2169.8613"
+       height="1299.2921"
+       id="page12"
+       margin="0"
+       bleed="0" />
+  </sodipodi:namedview>
+  <defs
+     id="defs1">
+    <marker
+       style="overflow:visible"
+       id="marker4"
+       refX="0"
+       refY="0"
+       orient="auto-start-reverse"
+       inkscape:stockid="Wide, rounded arrow"
+       markerWidth="1"
+       markerHeight="1"
+       viewBox="0 0 1 1"
+       inkscape:isstock="true"
+       inkscape:collect="always"
+       preserveAspectRatio="xMidYMid">
+      <path
+         style="fill:none;stroke:context-stroke;stroke-width:1;stroke-linecap:round"
+         d="M 3,-3 0,0 3,3"
+         transform="rotate(180,0.125,0)"
+         sodipodi:nodetypes="ccc"
+         id="path4" />
+    </marker>
+    <marker
+       style="overflow:visible"
+       id="ArrowWideRounded"
+       refX="0"
+       refY="0"
+       orient="auto-start-reverse"
+       inkscape:stockid="Wide, rounded arrow"
+       markerWidth="1"
+       markerHeight="1"
+       viewBox="0 0 1 1"
+       inkscape:isstock="true"
+       inkscape:collect="always"
+       preserveAspectRatio="xMidYMid">
+      <path
+         style="fill:none;stroke:context-stroke;stroke-width:1;stroke-linecap:round"
+         d="M 3,-3 0,0 3,3"
+         transform="rotate(180,0.125,0)"
+         sodipodi:nodetypes="ccc"
+         id="path2" />
+    </marker>
+  </defs>
+  <g
+     inkscape:label="Layer 1"
+     inkscape:groupmode="layer"
+     id="layer1"
+     transform="translate(0,150.52676)">
+    <rect
+       style="fill:none;stroke:#000000;stroke-width:3.5452;stroke-dasharray:none"
+       id="rect1"
+       width="909.39001"
+       height="676.04974"
+       x="149.93498"
+       y="106.0759"
+       rx="54.404121"
+       ry="42.985668" />
+    <text
+       xml:space="preserve"
+       style="font-size:33.8137px;font-family:'Nimbus Mono PS';-inkscape-font-specification:'Nimbus Mono PS, Normal';writing-mode:lr-tb;direction:ltr;fill:#000000;fill-opacity:1;stroke:none;stroke-width:3.64724"
+       x="424.93054"
+       y="81.441368"
+       id="text1"><tspan
+         sodipodi:role="line"
+         id="tspan1"
+         x="424.93054"
+         y="81.441368">AbstractProcessManager</tspan></text>
+    <text
+       xml:space="preserve"
+       style="font-size:33.8137px;font-family:'Nimbus Mono PS';-inkscape-font-specification:'Nimbus Mono PS, Normal';writing-mode:lr-tb;direction:ltr;fill:#000000;fill-opacity:1;stroke:none;stroke-width:3.64724"
+       x="468.3042"
+       y="206.32994"
+       id="text1-5"><tspan
+         sodipodi:role="line"
+         id="tspan1-9"
+         x="468.3042"
+         y="206.32994">AbstractComponent</tspan></text>
+    <rect
+       style="fill:none;fill-opacity:1;stroke:#000000;stroke-width:3.5452;stroke-dasharray:none;stroke-opacity:1"
+       id="rect2"
+       width="772.61505"
+       height="485.3475"
+       x="218.66112"
+       y="238.29626"
+       rx="86.623901"
+       ry="52.745007" />
+    <text
+       xml:space="preserve"
+       style="font-size:33.8137px;font-family:'Nimbus Mono PS';-inkscape-font-specification:'Nimbus Mono PS, Normal';writing-mode:lr-tb;direction:ltr;fill:#000000;fill-opacity:1;stroke:none;stroke-width:3.64724"
+       x="314.13455"
+       y="318.02136"
+       id="text1-5-1"><tspan
+         sodipodi:role="line"
+         id="tspan1-9-8"
+         x="314.13455"
+         y="318.02136">ProcessBundle</tspan></text>
+    <text
+       xml:space="preserve"
+       style="font-size:33.8137px;font-family:'Nimbus Mono PS';-inkscape-font-specification:'Nimbus Mono PS, Normal';writing-mode:lr-tb;direction:ltr;fill:#000000;fill-opacity:1;stroke:none;stroke-width:3.64724"
+       x="292.56949"
+       y="404.89075"
+       id="text1-5-1-3"><tspan
+         sodipodi:role="line"
+         id="tspan1-9-8-8"
+         x="292.56949"
+         y="404.89075">Flower</tspan><tspan
+         sodipodi:role="line"
+         x="292.56949"
+         y="447.15787"
+         id="tspan8">Process</tspan></text>
+    <text
+       xml:space="preserve"
+       style="font-size:33.8137px;font-family:'Nimbus Mono PS';-inkscape-font-specification:'Nimbus Mono PS, Normal';writing-mode:lr-tb;direction:ltr;fill:#000000;fill-opacity:1;stroke:none;stroke-width:3.64724"
+       x="725.2804"
+       y="374.45822"
+       id="text1-5-1-3-0"><tspan
+         sodipodi:role="line"
+         x="725.2804"
+         y="374.45822"
+         id="tspan8-1">RabbitMQ</tspan></text>
+    <text
+       xml:space="preserve"
+       style="font-size:33.8137px;font-family:'Nimbus Mono PS';-inkscape-font-specification:'Nimbus Mono PS, Normal';writing-mode:lr-tb;direction:ltr;fill:#000000;fill-opacity:1;stroke:none;stroke-width:3.64724"
+       x="1472.3553"
+       y="32.010723"
+       id="text1-5-1-3-0-6"><tspan
+         sodipodi:role="line"
+         x="1472.3553"
+         y="32.010723"
+         id="tspan8-1-4">RabbitMQ - Broker</tspan></text>
+    <text
+       xml:space="preserve"
+       style="font-size:33.8137px;font-family:'Nimbus Mono PS';-inkscape-font-specification:'Nimbus Mono PS, Normal';text-align:center;writing-mode:lr-tb;direction:ltr;text-anchor:middle;fill:#000000;fill-opacity:1;stroke:none;stroke-width:3.64724"
+       x="1380.0328"
+       y="109.63599"
+       id="text1-5-1-3-0-6-6"><tspan
+         sodipodi:role="line"
+         x="1380.0328"
+         y="109.63599"
+         id="tspan8-1-4-2">Component</tspan><tspan
+         sodipodi:role="line"
+         x="1380.0328"
+         y="151.90312"
+         id="tspan13">Queue</tspan></text>
+    <text
+       xml:space="preserve"
+       style="font-size:33.8137px;font-family:'Nimbus Mono PS';-inkscape-font-specification:'Nimbus Mono PS, Normal';text-align:center;writing-mode:lr-tb;direction:ltr;text-anchor:middle;fill:#000000;fill-opacity:1;stroke:none;stroke-width:3.64724"
+       x="1719.0894"
+       y="255.68059"
+       id="text1-5-1-3-0-6-6-9"><tspan
+         sodipodi:role="line"
+         x="1719.0894"
+         y="255.68059"
+         id="tspan13-8">Main</tspan><tspan
+         sodipodi:role="line"
+         x="1719.0894"
+         y="297.94772"
+         id="tspan14">Exchange</tspan></text>
+    <rect
+       style="fill:none;fill-opacity:1;stroke:#000000;stroke-width:3.5452;stroke-dasharray:none;stroke-opacity:1"
+       id="rect2-9"
+       width="311.29465"
+       height="310.80652"
+       x="276.33585"
+       y="336.04187"
+       rx="34.901672"
+       ry="33.776814" />
+    <rect
+       style="fill:#438c32;fill-opacity:1;stroke:#000000;stroke-width:2.37199;stroke-opacity:1"
+       id="rect3"
+       width="98.598587"
+       height="80.431557"
+       x="445.75201"
+       y="375.6792"
+       rx="16.588371"
+       ry="18.251345" />
+    <rect
+       style="fill:#8c3232;fill-opacity:1;stroke:#000000;stroke-width:2.37354;stroke-dasharray:none;stroke-opacity:1"
+       id="rect3-3"
+       width="98.598587"
+       height="80.431557"
+       x="754.92261"
+       y="396.12393"
+       rx="16.588371"
+       ry="18.251345" />
+    <text
+       xml:space="preserve"
+       style="font-size:33.8137px;font-family:'Nimbus Mono PS';-inkscape-font-specification:'Nimbus Mono PS, Normal';writing-mode:lr-tb;direction:ltr;fill:#000000;fill-opacity:1;stroke:none;stroke-width:3.64724"
+       x="340.67654"
+       y="552.03424"
+       id="text1-5-1-3-8"><tspan
+         sodipodi:role="line"
+         x="340.67654"
+         y="552.03424"
+         id="tspan4">gRPC</tspan><tspan
+         sodipodi:role="line"
+         x="340.67654"
+         y="594.30139"
+         id="tspan7">Node</tspan><tspan
+         sodipodi:role="line"
+         x="340.67654"
+         y="636.56848"
+         id="tspan5" /></text>
+    <text
+       xml:space="preserve"
+       style="font-size:33.8137px;font-family:'Nimbus Mono PS';-inkscape-font-specification:'Nimbus Mono PS, Normal';writing-mode:lr-tb;direction:ltr;fill:#000000;fill-opacity:1;stroke:none;stroke-width:3.64724"
+       x="717.77844"
+       y="292.3551"
+       id="text1-5-1-3-8-6"><tspan
+         sodipodi:role="line"
+         x="717.77844"
+         y="292.3551"
+         id="tspan5-2">Connector</tspan></text>
+    <text
+       xml:space="preserve"
+       style="font-size:29.9422px;font-family:'Nimbus Mono PS';-inkscape-font-specification:'Nimbus Mono PS, Normal';text-align:center;writing-mode:lr-tb;direction:ltr;text-anchor:middle;fill:#000000;fill-opacity:1;stroke:none;stroke-width:3.22966"
+       x="858.43268"
+       y="509.77399"
+       id="text1-5-1-3-8-6-4"
+       transform="scale(0.93515636,1.0693399)"><tspan
+         sodipodi:role="line"
+         x="858.43268"
+         y="509.77399"
+         id="tspan5-2-8"
+         style="stroke-width:3.22966">Message</tspan><tspan
+         sodipodi:role="line"
+         x="858.43268"
+         y="547.20172"
+         id="tspan10"
+         style="stroke-width:3.22966">Queue</tspan></text>
+    <rect
+       style="fill:#35328c;fill-opacity:1;stroke:#000000;stroke-width:2.37199;stroke-opacity:1"
+       id="rect3-9"
+       width="98.598587"
+       height="80.431557"
+       x="444.54858"
+       y="525.41797"
+       rx="16.588371"
+       ry="18.251345" />
+    <rect
+       style="fill:none;fill-opacity:1;stroke:#000000;stroke-width:3.5452;stroke-dasharray:none;stroke-opacity:1"
+       id="rect3-9-4"
+       width="265.59442"
+       height="369.40601"
+       x="668.06494"
+       y="318.0264"
+       rx="44.683998"
+       ry="83.82476" />
+    <path
+       style="fill:#438c32;fill-opacity:1;fill-rule:evenodd;stroke:#000000;stroke-width:3.26929;stroke-linecap:butt;stroke-linejoin:miter;stroke-dasharray:none;stroke-opacity:1;marker-start:url(#ArrowWideRounded);marker-end:url(#marker4)"
+       d="m 494.7281,456.11076 -0.55701,69.30721"
+       id="path3"
+       inkscape:connector-type="polyline"
+       inkscape:connector-curvature="0"
+       inkscape:connection-start="#rect3"
+       inkscape:connection-end="#rect3-9" />
+    <rect
+       style="fill:#7c7c7c;fill-opacity:1;stroke:#000000;stroke-width:2.56543;stroke-dasharray:none;stroke-opacity:1"
+       id="rect10"
+       width="197.98453"
+       height="41.870876"
+       x="700.35663"
+       y="602.09216"
+       rx="12.345977"
+       ry="15.100336" />
+    <path
+       style="fill:none;fill-opacity:1;stroke:#000000;stroke-width:3.5452;stroke-dasharray:none;stroke-opacity:1;marker-start:url(#marker4);marker-end:url(#marker4)"
+       d="m 852.93245,456.5752 c 15.4353,2.84131 118.87545,33.56749 42.4422,146.82944"
+       id="path11"
+       sodipodi:nodetypes="cc" />
+    <path
+       style="fill:none;fill-opacity:1;stroke:#000000;stroke-width:3.5452;stroke-dasharray:none;stroke-opacity:1;marker-start:url(#marker4);marker-end:url(#marker4)"
+       d="M 702.02563,604.70229 547.60594,561.88002"
+       id="path12"
+       sodipodi:nodetypes="cc" />
+    <rect
+       style="fill:none;fill-opacity:1;stroke:#000000;stroke-width:3.54519686;stroke-dasharray:none;stroke-opacity:1"
+       id="rect12"
+       width="720.01562"
+       height="486.43964"
+       x="1260.7501"
+       y="55.238396"
+       rx="40.018623"
+       ry="34.906963" />
+    <path
+       style="fill:#702727;fill-opacity:1;stroke:#000000;stroke-width:3.5452;stroke-dasharray:none;stroke-opacity:1;marker-start:url(#marker4);marker-end:url(#marker4)"
+       d="M 1322.2997,207.62309 856.44531,411.35327"
+       id="path13"
+       sodipodi:nodetypes="cc" />
+    <rect
+       style="fill:#8c3232;fill-opacity:1;stroke:#000000;stroke-width:4.71677;stroke-dasharray:none;stroke-opacity:1"
+       id="rect13"
+       width="106.53292"
+       height="80.580032"
+       x="1326.7783"
+       y="169.27956"
+       rx="22.697636"
+       ry="23.611597" />
+    <rect
+       style="fill:#895b82;fill-opacity:1;stroke:#000000;stroke-width:4.71677;stroke-dasharray:none;stroke-opacity:1"
+       id="rect13-4"
+       width="106.53292"
+       height="80.580032"
+       x="1664.6818"
+       y="319.47617"
+       rx="22.697636"
+       ry="23.611597" />
+    <path
+       style="fill:none;fill-opacity:1;stroke:#000000;stroke-width:3.5452;stroke-dasharray:none;stroke-opacity:1;marker-start:;marker-end:url(#marker4)"
+       d="M 1664.8778,356.85221 1435.1947,206.32545"
+       id="path14" />
+    <path
+       style="fill:none;fill-opacity:1;stroke:#000000;stroke-width:3.5452;stroke-dasharray:none;stroke-opacity:1;marker-end:url(#marker4)"
+       d="M 854.76759,434.80309 1659.6872,375.01923"
+       id="path15"
+       sodipodi:nodetypes="cc" />
+  </g>
+</svg>

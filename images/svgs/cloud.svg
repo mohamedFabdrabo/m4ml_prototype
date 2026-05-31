@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Created with Inkscape (http://www.inkscape.org/) -->
+
+<svg
+   width="38.700996mm"
+   height="20.890703mm"
+   viewBox="0 0 146.27149 78.956989"
+   version="1.1"
+   id="svg1"
+   inkscape:version="1.4.3 (fcd0343856, 2026-01-01)"
+   sodipodi:docname="architecture.svg"
+   xml:space="preserve"
+   inkscape:export-filename="../../Downloads/m4ml.pdf"
+   inkscape:export-xdpi="96"
+   inkscape:export-ydpi="96"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg"><sodipodi:namedview
+     id="namedview1"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:document-units="mm"
+     inkscape:zoom="1.4307829"
+     inkscape:cx="9182.0358"
+     inkscape:cy="1.0483771"
+     inkscape:window-width="1912"
+     inkscape:window-height="1072"
+     inkscape:window-x="4"
+     inkscape:window-y="-33"
+     inkscape:window-maximized="0"
+     inkscape:current-layer="layer6"
+     showgrid="false" /><defs
+     id="defs1"><linearGradient
+       id="swatch52"
+       inkscape:swatch="solid"><stop
+         style="stop-color:#f81f1f;stop-opacity:1;"
+         offset="0"
+         id="stop52" /></linearGradient></defs><g
+     inkscape:groupmode="layer"
+     id="layer6"
+     inkscape:label="Layer 4"
+     style="display:inline"
+     transform="translate(-8831.0224,-133.22858)"><path
+       style="mix-blend-mode:darken;fill:none;fill-opacity:1;stroke:#7ab6d9;stroke-width:0.941482;stroke-dasharray:2.82446, 0.941482;stroke-dashoffset:0;stroke-opacity:1"
+       d="m 8851.2692,211.71482 h 106.5386 l 0.9433,-0.56048 c 6.4461,4.8209 42.2785,-38.38063 -9.5014,-45.53786 8.4404,-2.39549 -26.2739,-58.42927 -69.776,-16.23006 0.4141,2.55553 -15.9868,-11.9236 -28.7889,13.39259 -23.6129,10.16688 -27.7092,43.58226 0.5844,48.93581 z"
+       id="path26-5"
+       sodipodi:nodetypes="ccccccc"
+       inkscape:label="cloud" /></g></svg>

@@ -1,0 +1,31 @@
+PREFIX sc: <https://schema.org/>
+PREFIX cr: <http://mlcommons.org/croissant/>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+                                                              
+SELECT DISTINCT ?val 
+WHERE {
+  ?dataset a sc:Dataset ;
+           sc:identifier ?val .
+                                                              
+  ?dataset sc:recordSet ?rs_0 .
+  ?rs_0 a cr:RecordSet .
+  ?rs_0 sc:sampleSize ?size .
+  FILTER(?size >= 500)
+  ?rs_0 sc:field ?field_image .
+  ?field_image sc:dataType <https://schema.org/ImageObject> ;
+              sc:name ?col_image .
+  VALUES ?col_image { "image" }
+                                                              
+  ?field_image sc:source/sc:description ?d_image .
+  FILTER(CONTAINS(?d_image, "(32,32,3) uint8" ))
+                                                              
+  ?rs_0 sc:field ?field_label .
+  ?field_label sc:dataType <https://schema.org/Integer> ;
+              sc:name ?col_label .
+  VALUES ?col_label { "label" "classes" "descriptions" }
+                                                              
+  VALUES ?k_label { "objects" "animals" }
+  ?field_label sc:keywords ?k_label .
+                                                              
+}
+GROUP BY ?val

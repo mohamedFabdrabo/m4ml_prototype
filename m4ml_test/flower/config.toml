@@ -1,0 +1,3 @@
+[superlink.remote-deployment]
+address = "superlink:9093"
+insecure = true

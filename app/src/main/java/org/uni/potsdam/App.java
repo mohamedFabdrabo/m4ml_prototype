@@ -1,0 +1,124 @@
+package org.uni.potsdam;
+
+import picocli.CommandLine;
+import picocli.CommandLine.Command;
+import picocli.CommandLine.Option;
+import picocli.CommandLine.Mixin;
+import picocli.CommandLine.Spec;
+import picocli.CommandLine.Model.CommandSpec;
+import picocli.CommandLine.ParameterException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.uni.potsdam.process.ClientManager;
+import org.uni.potsdam.process.MonitorManager;
+import org.uni.potsdam.process.ServerManager;
+
+import java.io.File;
+import java.time.Duration;
+
+class ConnectionOptions {
+  @Option(names = "--rbmq-host", required = true, description = "The hostname of the RabbitMQ broker.")
+  String hostRBMQ;
+  @Option(names = "--rbmq-port", defaultValue="5672", description = "The port of the RabbitMQ broker.")
+  int portRBMQ;
+}
+
+@Command(
+  name = "m4ml",
+  subcommands = { App.ServerCmd.class, App.ClientCmd.class, App.MonitorCmd.class },
+  mixinStandardHelpOptions = true,
+  description = "M4ML component"
+)
+public class App implements Runnable {
+  public static final Logger log = LoggerFactory.getLogger(App.class);
+
+  @Spec CommandSpec spec;
+
+  public static void main(String[] args) {
+    int exitCode = new CommandLine(new App()).execute(args);
+    System.exit(exitCode);
+  }
+
+  @Override
+  public void run() {
+    throw new ParameterException(spec.commandLine(), "Missing required subcommand");
+  }
+
+  // --- MODE: SERVER ---
+  @Command(name = "server", description = "Start Server Manager")
+  static class ServerCmd implements Runnable {
+
+    @Spec CommandSpec spec;
+
+    @Mixin ConnectionOptions conn;
+
+    @Option(names = "--query-path", required = true,
+    description = "Path to the SPARQL query file (.rq).") String pathToQuery;
+
+    @Override
+    public void run() {
+      java.nio.file.Path projectFile = java.nio.file.Paths.get("pyproject.toml");
+      if (!java.nio.file.Files.exists(projectFile)) {
+        throw new ParameterException(spec.commandLine(),
+          "Missing 'pyproject.toml' in the current directory (" +
+          System.getProperty("user.dir") +
+          "). The server must be started from the Flower project root.");
+      }
+      log.info("Starting Server");
+      var server = new ServerManager(conn.hostRBMQ,conn.portRBMQ, pathToQuery);
+      Runtime.getRuntime().addShutdownHook( new Thread(()-> server.stop()));
+      server.run();
+      log.info("Closing Server");
+    }
+  }
+
+  // --- MODE: CLIENT ---
+  @Command(name = "client", description = "Start Client Manager")
+  static class ClientCmd implements Runnable {
+
+    @Spec CommandSpec spec;
+
+    @Mixin ConnectionOptions conn;
+
+    @Option(names = "--model-path", required = true, description = "Path to the local RDF model file. Only Turtle format (.ttl) is supported.")
+    private File pathToModel;
+    @Option(names = "--ttl", description = "Maximum Time-To-Live for queries. Use ISO-8601 duration format (e.g., PT30M for 30 minutes). Default: 30 minutes.") 
+    Duration maxTTL = Duration.ofMinutes(30);
+
+    @Override
+    public void run() {
+      if (!pathToModel.exists()) {
+        throw new ParameterException(spec.commandLine(), "File not found: " + pathToModel);
+      }
+      if (!pathToModel.getName().toLowerCase().endsWith(".ttl")) {
+        throw new ParameterException(spec.commandLine(), "Only .ttl files are supported.");
+      }
+      log.info("Starting Client");
+
+      var client = new ClientManager(conn.hostRBMQ,conn.portRBMQ, maxTTL, pathToModel.getAbsolutePath());
+      Runtime.getRuntime().addShutdownHook( new Thread(()-> client.stop()));
+      client.run();
+      log.info("Closing Client");
+    }
+  }
+
+  // --- MODE: MONITOR ---
+  @Command(name = "monitor", description = "Start Monitor Manager")
+  static class MonitorCmd implements Runnable {
+    @Mixin ConnectionOptions conn;
+
+    @Option(names = "--max-synonyms",required=true,description="Maximum number of synonyms considered for dataset's attributes or labels.") int maxSynonyms;
+    @Option(names = "--strictness",required=true,description = "Similarity Threshold (0.0 to 1.0). 1.0 is an exact match.") double synonymStrictness;
+    @Option(names = "--ttl", description = "Maximum Time-To-Live for queries. Use ISO-8601 duration format (e.g., PT30M for 30 minutes). Default: 30 minutes.") 
+    Duration maxTTL = Duration.ofMinutes(30);
+
+    @Override
+    public void run() {
+      log.info("Starting Monitor");
+      var monitor = new MonitorManager(conn.hostRBMQ,conn.portRBMQ, synonymStrictness, maxSynonyms, maxTTL);
+      Runtime.getRuntime().addShutdownHook( new Thread(()-> monitor.stop()));
+      monitor.run();
+      log.info("Closing Monitor");
+    }
+  }
+}
