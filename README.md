@@ -8,10 +8,10 @@
 which is executed by the JVM.
 
 * The app can be created by running **gradle build** and will be available as
-  executable alongside its dependencies in `proto/app/install/app`.
+  executable alongside its dependencies in `m4ml/app/install/app`.
 
 * It can be started in the ***Server***, ***Client*** or ***Monitor*** mode,
-  examples of usage can be found in `proto/m4ml_test/compose/node_standard.yaml`.
+  examples of usage can be found in `m4ml/m4ml_test/compose/node_standard.yaml`.
 
 * Defining options for the app are the address and port of the message broker as
   well as the path to the respective SPARQL query or RDF graph used by the
@@ -22,12 +22,12 @@ which is executed by the JVM.
   used in the M4ML system as well a series of functionality tests, used during 
   development.
 
-* Simple functionality tests can be found in `proto/lib/test`. Some of them use
+* Simple functionality tests can be found in `m4ml/lib/test`. Some of them use
   the testcontainer plugin and usage will depend on the connection to the
   docker daemon.
 
 * To determine which functional tests are executed edit the **test** block in
-  `proto/lib/build.gradle`
+  `m4ml/lib/build.gradle`
 
 * The logic of the application revolves around the usage of an
   AbstractProcessManager, there is a respective subclass for each mode
@@ -63,15 +63,15 @@ which is executed by the JVM.
 
 ## 2. Deployment scripts in m4ml\_tests
 
-* Test scripts are present in the `proto/m4ml\_test` directory. Process of
+* Test scripts are present in the `m4ml/m4ml\_test` directory. Process of
   creating new test containers involve adapting the pytorch dependency version 
   in the corresponding **Dockerfile** for the respective deployment environment.
   A simple container contains only the dependencies necessary to run a simple
   flower and JVM processes in parallel, examples can be found at 
-  `proto/m4ml\_test/dockerfiles`
+  `m4ml/m4ml\_test/dockerfiles`
 
 * Additional dependencies and volumes are directly mounted to the containers
-  during deployment as shown in the files in `proto/m4ml\_test/compose`.
+  during deployment as shown in the files in `m4ml/m4ml\_test/compose`.
 
 * Specially mounting the java application's executable and respective rdf
   graphs/queries in the m4ml test scenarios makes the deployment flexible and 
@@ -82,11 +82,11 @@ which is executed by the JVM.
 * Mounting the flower application code directly into the container running the
   `flwr run` command also allows for the user to adjust the project's
   configuration before deployment. Baselines are available in
-  `proto/m4ml_test/baselines`. In the example deployments the container running
+  `m4ml/m4ml_test/baselines`. In the example deployments the container running
   the superlink also starts a new flower training run. 
 
 * For the basic CIFAR10 example in the quickstart-docker baseline one can use
-  the dataset available in `proto/m4ml_test/flower/cifar-10-batches-py/`. The
+  the dataset available in `m4ml/m4ml_test/flower/cifar-10-batches-py/`. The
   whole dataset with both training and test splits is available in the 
   `cifar10_complete.npz` file and can be partitioned with the help of
   `partition.py` or the `part.sh` scripts. The script can also create Docker
@@ -97,26 +97,26 @@ which is executed by the JVM.
   of bytes exchanged and also to create chaotic environments, where packages
   are dropped out, delayed or split. This container is joined by a
   **Prometheus** container that scrapes **Toxiproxy** for information.
-  Configuration files for both can be found in `proto/m4ml_test/resources` and 
+  Configuration files for both can be found in `m4ml/m4ml_test/resources` and 
   are mounted directly before deployment. Toxics and Proxies are defined in
-  .json, examples can be found `proto/m4ml_test/resources/toxic_extra`.
+  .json, examples can be found `m4ml/m4ml_test/resources/toxic_extra`.
   Currently the example deployments activate all proxies contained in 
-  `proto/m4ml_test/resources/toxics`, but this can be adjusted in the 
+  `m4ml/m4ml_test/resources/toxics`, but this can be adjusted in the 
   respective Docker compose file. See
-  `proto/m4ml_test/compose/fedprox_standard.yaml` for reference
+  `m4ml/m4ml_test/compose/fedprox_standard.yaml` for reference
 
-* A simple test automation is provided in `proto/m4ml_test/check.sh` it runs a
+* A simple test automation is provided in `m4ml/m4ml_test/check.sh` it runs a
   predefined amount of simulations of a Docker compose file and stores the
   gpu utilization, the application's superlink logs and the metrics scrapped
   by prometheus to a newly generated directory named as the date of the
-  simulation's start. All results can be found in `proto/m4ml_test/results`.
-  Examples are available in `proto/m4ml_test/results/examples`.
+  simulation's start. All results can be found in `m4ml/m4ml_test/results`.
+  Examples are available in `m4ml/m4ml_test/results/examples`.
 
 * Basic scripts to show gpu utilization, message overhead and training
   development can be respectively found in
-  `proto/m4ml_test/results/(gpu_usage|message_overhead|print)`.  Extracting the
+  `m4ml/m4ml_test/results/(gpu_usage|message_overhead|print)`.  Extracting the
   .csv files for analysing message overhead has been done with grafana so far,
-  the `proto/m4ml_test/results/message_overhead/prometheus` directory contains
+  the `m4ml/m4ml_test/results/message_overhead/prometheus` directory contains
   an example on how to deploy grafana so, that it accesses prometheus files
   created by 2 test runs.
 
