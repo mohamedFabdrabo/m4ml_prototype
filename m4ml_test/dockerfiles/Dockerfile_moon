@@ -16,6 +16,7 @@ RUN apt-get update && apt-get install -y \
     liblzma-dev \
     git \
     curl \
+    patchelf \
     && rm -rf /var/lib/apt/lists/*
 
 RUN git clone https://github.com/pyenv/pyenv.git /root/.pyenv
@@ -32,5 +33,7 @@ RUN git clone https://github.com/flwrlabs/flower.git
 WORKDIR /flower/baselines/moon
 RUN pyenv local 3.10.14
 RUN poetry env use 3.10.14
+RUN sed -i 's/virtualenv = "==20.36.1"/virtualenv = "^20.20.0"/' pyproject.toml
+RUN poetry add "setuptools<82.0.0"
 RUN poetry install
-RUN poetry shell
+RUN patchelf --clear-execstack .venv/lib/python3.10/site-packages/torch/lib/libtorch_cpu.so
