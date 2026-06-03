@@ -147,10 +147,30 @@ min-available-clients = 2
 min-evaluate-clients = 2
 min-fit-clients = 2
 
-[tool.flwr.federations]
-default = "local-sim-100"
 
-[tool.flwr.federations.local-sim-100]
-options.num-supernodes = 100
-options.backend.client-resources.num-cpus = 2
-options.backend.client-resources.num-gpus = 0.5  # GPU fraction allocated to each client
+#######################################################################
+# CONFIGURATION MIGRATION NOTICE:
+#
+# What was previously called "federation config" for SuperLink
+# connections in pyproject.toml has been renamed and moved.
+#
+# These settings are now **SuperLink connection configuration**
+# and are defined in the Flower configuration file.
+#
+# The entries below are commented out intentionally and are kept
+# only as a migration reference.
+#
+# Docs: https://flower.ai/docs/framework/ref-flower-configuration.html
+#######################################################################
+
+# [tool.flwr.federations.remote-deployment]
+# address = "superlink:9093"
+# insecure = true
+
+# [tool.flwr.federations]
+# default = "local-sim-100"
+
+# [tool.flwr.federations.local-sim-100]
+# options.num-supernodes = 100
+# options.backend.client-resources.num-cpus = 2
+# options.backend.client-resources.num-gpus = 0.5  # GPU fraction allocated to each client

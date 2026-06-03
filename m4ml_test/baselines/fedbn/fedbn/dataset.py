@@ -12,8 +12,11 @@ from torchvision import transforms
 
 from flwr.common import Context
 
-DATA_DIRECTORY = Path(os.path.abspath(__file__)).parent.parent / "data"
-
+if os.getenv("FLWR_DATA_DIR"):
+    DATA_DIRECTORY = Path(os.getenv("FLWR_DATA_DIR"))
+else:
+    # Fallback to relative calculation (Local development outside Docker)
+    DATA_DIRECTORY = Path(os.path.abspath(__file__)).parent.parent / "data"
 
 class DigitsDataset(Dataset):
     """Split datasets."""

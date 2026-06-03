@@ -116,8 +116,8 @@ clientapp = "fedbn.client_app:app"
 
 [tool.flwr.app.config]
 algorithm-name = "FedBN"
-num-server-rounds = 10
-num-clients = 5 
+num-server-rounds = 100
+num-clients = 10
 local-epochs = 1
 to-include = "MNIST,SVHN,USPS,SynthDigits,MNIST_M"
 batch-size = 32
@@ -132,8 +132,12 @@ fraction-fit = 1.0
 [tool.flwr.federations]
 default = "local-simulation"
 
+[tool.flwr.federations.remote-deployment]
+address = "superlink:9093"
+insecure = true
+
 [tool.flwr.federations.local-simulation]
-options.num-supernodes = 5 # This is here so that we can access the number of clients during training. Does not change the actual amount of clients.
+options.num-supernodes = 10 # This is here so that we can access the number of clients during training. Does not change the actual amount of clients.
 # any multiple of 5 between 5 and 50 (both included)
 # this value should be choosen taking dataset.percent into consideration
 # for example if percent=0.2 then at most we can have 25 clients, each

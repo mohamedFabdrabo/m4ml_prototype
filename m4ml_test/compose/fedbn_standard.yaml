@@ -1,0 +1,290 @@
+name: fedbn_standard
+services:
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:latest
+    container_name: toxiproxy
+    networks:
+    - flwr-network
+    depends_on:
+    - superlink
+    volumes:
+    - ../resources/proxies.json:/config/toxiproxy.json
+    command:
+      - "-proxy-metrics=true"
+      - "-runtime-metrics=true"
+      - "-host=0.0.0.0"
+      - "-config=/config/toxiproxy.json"
+
+  toxiproxy_side_car:
+    image: alpine/curl:8.19.0
+    container_name: toxiproxy_side_car
+    networks:
+    - flwr-network
+    volumes:
+    - ../resources/toxics/:/config/toxics
+    depends_on:
+      toxiproxy:
+        condition: service_started
+    entrypoint: >
+      sh -c "
+      while ! wget -q --spider http://toxiproxy:8474/version; do
+        sleep 0.5;
+      done;
+      for file in /config/toxics/*.json; do
+        [ -f \"$$file\" ] || continue
+        curl -i -X POST http://toxiproxy:8474/proxies/flower-proxy/toxics -H 'Content-Type: application/json' -d @\"$$file\"
+      done
+      "
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    depends_on:
+    - toxiproxy
+    volumes:
+    - ../resources/prometheus.yml:/etc/prometheus/prometheus.yml
+    networks:
+    - flwr-network
+
+  superlink:
+    image: flower_fedbn:v1.0
+    container_name: superlink
+    build:
+      context: ../dockerfiles/
+      dockerfile: Dockerfile_fedprox
+    networks:
+    - flwr-network
+    volumes:
+    - ../baselines/fedbn:/flower/baselines/fedbn
+    deploy:
+      resources:
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: bash -c "flower-superlink --insecure & until (echo > /dev/tcp/localhost/9093);
+      do sleep 1; done; flwr run . remote-deployment --stream;exit 1"
+
+  supernode-0:
+    image: flower_fedbn:v1.0
+    networks:
+    - flwr-network
+    depends_on:
+    - toxiproxy
+    volumes:
+    - ../baselines/fedbn:/flower/baselines/fedbn
+    environment:
+    - FLWR_DATA_DIR=/flower/baselines/fedbn/data
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 1.5G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink toxiproxy:9092 --node-config "partition-id=0"
+  supernode-1:
+    image: flower_fedbn:v1.0
+    networks:
+    - flwr-network
+    depends_on:
+    - toxiproxy
+    volumes:
+    - ../baselines/fedbn:/flower/baselines/fedbn
+    environment:
+    - FLWR_DATA_DIR=/flower/baselines/fedbn/data
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 1.5G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink toxiproxy:9092 --node-config "partition-id=1"
+  supernode-2:
+    image: flower_fedbn:v1.0
+    networks:
+    - flwr-network
+    depends_on:
+    - toxiproxy
+    volumes:
+    - ../baselines/fedbn:/flower/baselines/fedbn
+    environment:
+    - FLWR_DATA_DIR=/flower/baselines/fedbn/data
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 1.5G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink toxiproxy:9092 --node-config "partition-id=2"
+  supernode-3:
+    image: flower_fedbn:v1.0
+    networks:
+    - flwr-network
+    depends_on:
+    - toxiproxy
+    volumes:
+    - ../baselines/fedbn:/flower/baselines/fedbn
+    environment:
+    - FLWR_DATA_DIR=/flower/baselines/fedbn/data
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 1.5G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink toxiproxy:9092 --node-config "partition-id=3"
+  supernode-4:
+    image: flower_fedbn:v1.0
+    networks:
+    - flwr-network
+    depends_on:
+    - toxiproxy
+    volumes:
+    - ../baselines/fedbn:/flower/baselines/fedbn
+    environment:
+    - FLWR_DATA_DIR=/flower/baselines/fedbn/data
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 1.5G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink toxiproxy:9092 --node-config "partition-id=4"
+  supernode-5:
+    image: flower_fedbn:v1.0
+    networks:
+    - flwr-network
+    depends_on:
+    - toxiproxy
+    volumes:
+    - ../baselines/fedbn:/flower/baselines/fedbn
+    environment:
+    - FLWR_DATA_DIR=/flower/baselines/fedbn/data
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 1.5G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink toxiproxy:9092 --node-config "partition-id=5"
+  supernode-6:
+    image: flower_fedbn:v1.0
+    networks:
+    - flwr-network
+    depends_on:
+    - toxiproxy
+    volumes:
+    - ../baselines/fedbn:/flower/baselines/fedbn
+    environment:
+    - FLWR_DATA_DIR=/flower/baselines/fedbn/data
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 1.5G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink toxiproxy:9092 --node-config "partition-id=6"
+  supernode-7:
+    image: flower_fedbn:v1.0
+    networks:
+    - flwr-network
+    depends_on:
+    - toxiproxy
+    volumes:
+    - ../baselines/fedbn:/flower/baselines/fedbn
+    environment:
+    - FLWR_DATA_DIR=/flower/baselines/fedbn/data
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 1.5G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink toxiproxy:9092 --node-config "partition-id=7"
+  supernode-8:
+    image: flower_fedbn:v1.0
+    networks:
+    - flwr-network
+    depends_on:
+    - toxiproxy
+    volumes:
+    - ../baselines/fedbn:/flower/baselines/fedbn
+    environment:
+    - FLWR_DATA_DIR=/flower/baselines/fedbn/data
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 1.5G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink toxiproxy:9092 --node-config "partition-id=8"
+  supernode-9:
+    image: flower_fedbn:v1.0
+    networks:
+    - flwr-network
+    depends_on:
+    - toxiproxy
+    volumes:
+    - ../baselines/fedbn:/flower/baselines/fedbn
+    environment:
+    - FLWR_DATA_DIR=/flower/baselines/fedbn/data
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 1.5G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink toxiproxy:9092 --node-config "partition-id=9"
+networks:
+  flwr-network: null

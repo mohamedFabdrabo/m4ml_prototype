@@ -2,7 +2,7 @@
 
 N_ITER=1
 
-DEPLOY="compose/fedprox_standard.yaml"
+DEPLOY="compose/fedbn_standard.yaml"
 
 RESULT="results/$(date +%Y-%m-%d_%H-%M-%S)_$(cat $DEPLOY | grep -E "supernode_[0-9]+" | wc -l)"
 mkdir $RESULT

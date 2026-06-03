@@ -7,6 +7,9 @@ import torch
 from hydra.core.hydra_config import HydraConfig
 from omegaconf import DictConfig, OmegaConf
 
+from flwr.common import ndarrays_to_parameters
+from moon.models import ModelMOON
+
 from moon import server
 from moon.dataset import get_dataloader
 from moon.utils import plot_metric_from_history
@@ -33,16 +36,24 @@ def main(cfg: DictConfig) -> None:
     # Server's device
     device = (
         torch.device("cuda:0")
-        if torch.cuda.is_available() and cfg.server_device == "cuda"
-        else "cpu"
     )
     evaluate_fn = server.gen_evaluate_fn(test_global_dl, device=device, cfg=cfg)
+
+    model_name = cfg.model.name
+    out_dim = cfg.model.output_dim
+    n_classes = cfg.model.n_classes
+
+    global_model = ModelMOON(model_name, out_dim, n_classes)
+
+    ndarrays = [val.cpu().numpy() for _, val in global_model.state_dict().items()]
+    initial_parameters = ndarrays_to_parameters(ndarrays)
 
     # Define strategy
     strategy = fl.server.strategy.FedAvg(
         fraction_fit=cfg.fraction_fit,
         fraction_evaluate=0.0,
         evaluate_fn=evaluate_fn,
+        initial_parameters=initial_parameters
     )
 
     # Start Flower Server (Binding to all interfaces on port 8080)

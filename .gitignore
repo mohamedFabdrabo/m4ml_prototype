@@ -14,6 +14,9 @@ deployment/cifar-10-batches-py/__pycache__/
 deployment/cifar-10-batches-py/data/
 deployment/env/
 
+m4ml_test/.git
+m4ml_test/.gitignore
+
 # Ignore Gradle build output directory
 build
 
