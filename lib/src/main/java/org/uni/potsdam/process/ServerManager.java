@@ -25,6 +25,13 @@ public class ServerManager extends AbstractProcessManager{
   int gRPCPort = 9092;
   Query query;
 
+  public ServerManager(String hostRBMQ,int portRBMQ,String pathToModel,ProcessBuilder pb){
+    this(hostRBMQ, portRBMQ , pathToModel);
+    if(pb != null) {
+      superlinkCommand = pb;
+    }
+  }
+
   public ServerManager(String hostRBMQ,int portRBMQ,String pathToQuery) {
     this.hostRBMQ = hostRBMQ;
     this.portRBMQ = portRBMQ;

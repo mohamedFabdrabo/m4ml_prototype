@@ -26,6 +26,13 @@ public class ClientManager extends AbstractProcessManager{
   Duration maxTTL;
   String modelLang = "TTL";
 
+  public ClientManager(String hostRBMQ,int portRBMQ, Duration maxTTL,String pathToModel,ProcessBuilder pb){
+    this(hostRBMQ, portRBMQ, maxTTL, pathToModel);
+    if(pb != null) {
+      command = pb;
+    }
+  }
+
   public ClientManager(String hostRBMQ,int portRBMQ, Duration maxTTL,String pathToModel){
     this.hostRBMQ = hostRBMQ;
     this.portRBMQ = portRBMQ;

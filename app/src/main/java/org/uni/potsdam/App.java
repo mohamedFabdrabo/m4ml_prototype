@@ -15,6 +15,10 @@ import org.uni.potsdam.process.ServerManager;
 
 import java.io.File;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 class ConnectionOptions {
   @Option(names = "--rbmq-host", required = true, description = "The hostname of the RabbitMQ broker.")
@@ -30,6 +34,22 @@ class ConnectionOptions {
   description = "M4ML component"
 )
 public class App implements Runnable {
+
+  public static ProcessBuilder createProcess(String command) {
+    if(command != null && !command.isEmpty()){
+      List<String> list = new ArrayList<>();
+      Matcher m = Pattern.compile("([^\\s\"']+)|\"([^\"]*)\"|'([^']*)'").matcher(command);
+      while (m.find()) {
+        if (m.group(1) != null) list.add(m.group(1));
+        else if (m.group(2) != null) list.add(m.group(2));
+        else if (m.group(3) != null) list.add(m.group(3));
+      }
+      return new ProcessBuilder(list).inheritIO();
+    } else {
+      return null;
+    }
+  }
+
   public static final Logger log = LoggerFactory.getLogger(App.class);
 
   @Spec CommandSpec spec;
@@ -55,6 +75,8 @@ public class App implements Runnable {
     @Option(names = "--query-path", required = true,
     description = "Path to the SPARQL query file (.rq).") String pathToQuery;
 
+    @Option(names = "--cmd", defaultValue="",required = true) String rawCommand;
+
     @Override
     public void run() {
       java.nio.file.Path projectFile = java.nio.file.Paths.get("pyproject.toml");
@@ -65,7 +87,8 @@ public class App implements Runnable {
           "). The server must be started from the Flower project root.");
       }
       log.info("Starting Server");
-      var server = new ServerManager(conn.hostRBMQ,conn.portRBMQ, pathToQuery);
+      ProcessBuilder pb = App.createProcess(rawCommand);
+      var server = new ServerManager(conn.hostRBMQ,conn.portRBMQ, pathToQuery,pb);
       Runtime.getRuntime().addShutdownHook( new Thread(()-> server.stop()));
       server.run();
       log.info("Closing Server");
@@ -80,6 +103,7 @@ public class App implements Runnable {
 
     @Mixin ConnectionOptions conn;
 
+    @Option(names = "--cmd", defaultValue="",required = true) String rawCommand;
     @Option(names = "--model-path", required = true, description = "Path to the local RDF model file. Only Turtle format (.ttl) is supported.")
     private File pathToModel;
     @Option(names = "--ttl", description = "Maximum Time-To-Live for queries. Use ISO-8601 duration format (e.g., PT30M for 30 minutes). Default: 30 minutes.") 
@@ -94,8 +118,8 @@ public class App implements Runnable {
         throw new ParameterException(spec.commandLine(), "Only .ttl files are supported.");
       }
       log.info("Starting Client");
-
-      var client = new ClientManager(conn.hostRBMQ,conn.portRBMQ, maxTTL, pathToModel.getAbsolutePath());
+      ProcessBuilder pb = App.createProcess(rawCommand);
+      var client = new ClientManager(conn.hostRBMQ,conn.portRBMQ, maxTTL, pathToModel.getAbsolutePath(),pb);
       Runtime.getRuntime().addShutdownHook( new Thread(()-> client.stop()));
       client.run();
       log.info("Closing Client");

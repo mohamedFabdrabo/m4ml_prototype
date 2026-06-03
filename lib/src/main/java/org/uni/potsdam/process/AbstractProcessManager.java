@@ -96,7 +96,7 @@ public abstract class AbstractProcessManager implements Runnable {
     boolean jvmOk = maxHeapMb >= MIN_JAVA_HEAP_MB;
     boolean systemOk = freeSystemRamMb >= MIN_FREE_SYSTEM_RAM_MB;
 
-    log.debug("CORES: {}/{} HEAP_MB: {}/{} FREE_RAM: {}/{}",cores,MIN_CORES,maxHeapMb,MIN_JAVA_HEAP_MB, freeSystemRamMb,MIN_FREE_SYSTEM_RAM_MB);
+    log.info("CORES: {}/{} HEAP_MB: {}/{} FREE_RAM: {}/{}",cores,MIN_CORES,maxHeapMb,MIN_JAVA_HEAP_MB, freeSystemRamMb,MIN_FREE_SYSTEM_RAM_MB);
     return cpuOk && jvmOk && systemOk;
   }
 
