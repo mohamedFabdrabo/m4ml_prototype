@@ -1,5 +1,7 @@
 """fedprox: A Flower Baseline."""
 
+import os
+
 import numpy as np
 from datasets import DatasetDict, load_dataset
 from easydict import EasyDict
@@ -9,20 +11,24 @@ from flwr_datasets.preprocessor import Preprocessor
 from torch.utils.data import DataLoader
 from torchvision.transforms import Compose, Normalize, ToTensor
 
+os.environ["HF_DATASETS_OFFLINE"] = "1"
+os.environ["HF_HUB_OFFLINE"] = "1"
+
 FDS = None  # Cache FederatedDataset
 
 MNIST_TRANSFORMS = Compose([ToTensor(), Normalize((0.1307,), (0.3081,))])
 
+CIFAR100_TRANSFORMS = Compose([
+    ToTensor(),
+    Normalize(mean=[0.5071, 0.4865, 0.4409], std=[0.2673, 0.2564, 0.2762])
+])
+
 
 class FEMNISTFilter(Preprocessor):
-    """A Preprocessor class that filter the FEMNIST data.
-
-    It filters data with label 0 to 9 (lower case letters 'a'-'j')
-    """
+    """A Preprocessor class that filters the FEMNIST data."""
 
     def __call__(self, dataset: DatasetDict) -> DatasetDict:
-        """."""
-        allowed_labels = list(range(10))  # mapping to 'a'-'j'
+        allowed_labels = list(range(10))
         filtered_dataset = dataset.filter(
             lambda example: example["character"] in allowed_labels
         )
@@ -30,8 +36,13 @@ class FEMNISTFilter(Preprocessor):
 
 
 def apply_transforms(batch):
-    """Apply transforms to the partition from FederatedDataset."""
-    batch["image"] = [MNIST_TRANSFORMS(img) for img in batch["image"]]
+    """Apply transforms dynamically based on image content type."""
+    # CIFAR-100 HuggingFace datasets typically map image content to 'img'
+    if "img" in batch:
+        batch["img"] = [CIFAR100_TRANSFORMS(img) for img in batch["img"]]
+    # MNIST or FEMNIST typically map image content to 'image'
+    elif "image" in batch:
+        batch["image"] = [MNIST_TRANSFORMS(img) for img in batch["image"]]
 
     return batch
 
@@ -46,11 +57,9 @@ def load_data(
     partition_id: int,
     num_partitions: int,
 ):
-    """Load and partition data."""
-    # Only initialize `FederatedDataset` once
+    """Load and partition data completely offline."""
     global FDS  # pylint: disable=global-statement
     if FDS is None:
-        # Generate a vector from a log-normal probability distribution
         rng = np.random.default_rng(dataset_config.seed)
         distribution_array = rng.lognormal(
             dataset_config.mu,
@@ -62,24 +71,43 @@ def load_data(
         )
         labels_per_partition = dataset_config.num_unique_labels_per_partition
         samples_per_label = dataset_config.preassigned_num_samples_per_label
-        label_key = "character" if "femnist" in dataset_config.path else "label"
+
+        # Determine the key name for labels dynamically
+        if "cifar100" in str(dataset_config.path).lower():
+            label_key = "fine_label"
+        elif "femnist" in str(dataset_config.path).lower():
+            label_key = "character"
+        else:
+            label_key = "label"
+
         partitioner = DistributionPartitioner(
             distribution_array=distribution_array,
             num_partitions=num_partitions,
             num_unique_labels_per_partition=labels_per_partition,
-            partition_by=label_key,  # target column `label` ("character" for FEMNIST)
+            partition_by=label_key,
             preassigned_num_samples_per_label=samples_per_label,
         )
-        if "femnist" in dataset_config.path:
+
+        # Resolve local volume path targets
+        if "ylecun/mnist" in str(dataset_config.path).lower():
+            dataset_path = "/data/mnist"
+        elif "cifar100" in str(dataset_config.path).lower():
+            dataset_path = "/data/cifar"
+        else:
+            dataset_path = dataset_config.path
+
+        if "femnist" in dataset_path:
             FDS = FederatedDataset(
-                dataset=dataset_config.path,
+                dataset=dataset_path,
                 partitioners={"train": partitioner},
-                preprocessor=FEMNISTFilter(),  # Add the Preprocessor class for FEMNIST
+                preprocessor=FEMNISTFilter(),
             )
         else:
+            # Dynamically pass down the directory context to the parquet driver
             FDS = FederatedDataset(
-                dataset=dataset_config.path,
+                dataset="parquet",
                 partitioners={"train": partitioner},
+                **{"data_dir": dataset_path}
             )
 
     partition = FDS.load_partition(partition_id)
@@ -88,8 +116,7 @@ def load_data(
     partition_train_test = partition.train_test_split(
         test_size=dataset_config.val_ratio, seed=dataset_config.seed
     )
-    # The validation set is never used because we do centralized evaluation
-    # on the server on the held-out test dataset.
+
     partition_train_test = partition_train_test.with_transform(apply_transforms)
     return (
         DataLoader(
@@ -105,27 +132,24 @@ def load_data(
 
 
 def prepare_test_loader(dataset_config: EasyDict):
-    """Generate the dataloader for the test set.
+    """Generate the dataloader for the test set from local mount volumes."""
+    path_str = str(dataset_config.path).lower()
 
-    Args:
-        dataset_config (dict): The dataset configuration.
+    if "cifar100" in path_str:
+        test_dataset = load_dataset(
+            path="parquet",
+            data_dir="/data/cifar",
+            split="test"
+        ).with_transform(apply_transforms)
 
-    Note: FEMNIST does not have a test data, so we need to manually process the
-    training data to create test data.
+    elif "ylecun/mnist" in path_str or "mnist" in path_str:
+        test_dataset = load_dataset(
+            path="parquet",
+            data_dir="/data/mnist",
+            split="test"
+        ).with_transform(apply_transforms)
 
-    Returns
-    -------
-        DataLoader: The MNIST test set dataloader.
-    """
-    if "femnist" in dataset_config.path:
-        dataset = load_dataset(path=dataset_config.path)["train"]
-        split_dataset = dataset.train_test_split(
-            test_size=dataset_config.val_ratio, seed=dataset_config.seed
-        )
-        test_dataset = process_femnist(split_dataset["test"])
-        test_dataset = test_dataset.with_transform(apply_transforms)
     else:
-        test_dataset = load_dataset(path=dataset_config.path)["test"].with_transform(
-            apply_transforms
-        )
+        raise ValueError(f"Unknown dataset path configuration: {dataset_config.path}")
+
     return DataLoader(test_dataset, batch_size=dataset_config.batch_size)

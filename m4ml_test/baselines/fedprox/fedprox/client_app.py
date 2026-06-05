@@ -95,7 +95,8 @@ def client_fn(context: Context):
     configs = context_to_easydict(context)
     net = instantiate_model(config=configs.run_config)
     num_partitions = configs.run_config.algorithm.num_clients
-    partition_id = int(random.randint(0,num_partitions))
+    #partition_id = int(random.randint(0,num_partitions))
+    partition_id = int(configs.node_config.partition_id)
     local_epochs = configs.run_config.algorithm.local_epochs
     num_rounds = configs.run_config.algorithm.num_server_rounds
     stragglers = configs.run_config.algorithm.stragglers_fraction

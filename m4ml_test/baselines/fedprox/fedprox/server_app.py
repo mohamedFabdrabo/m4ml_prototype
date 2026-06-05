@@ -2,6 +2,7 @@
 
 import json
 from collections.abc import Callable
+import os
 
 import torch
 from torch.utils.data import DataLoader
@@ -21,6 +22,8 @@ from .server import ResultsSaverServer, history_saver
 from .strategy import FedAvgWithStragglerDrop
 from .utils import context_to_easydict
 
+os.environ["HF_DATASETS_OFFLINE"] = "1"
+os.environ["HF_HUB_OFFLINE"] = "1"
 
 def gen_evaluate_fn(
     testloader: DataLoader,
@@ -99,7 +102,7 @@ def server_fn(context: Context):
 
         return fit_config_fn
 
-    device = torch.device("cpu")
+    device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
     testloader = prepare_test_loader(
         configs.run_config.dataset  # pylint: disable=E1101
     )  # for server-side evaluation

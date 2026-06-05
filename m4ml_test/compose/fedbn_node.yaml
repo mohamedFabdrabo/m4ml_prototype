@@ -96,7 +96,7 @@ services:
             capabilities:
             - gpu
     command: bash -c "/opt/japp/bin/app server --rbmq-host=rabbitmq --query-path=/opt/query.rq; exit 1"
-  supernode:
+  supernode-0:
     image: flower_fedbn:v1.0
     networks:
     - flwr-network
@@ -120,5 +120,6 @@ services:
             capabilities:
             - gpu
     command: bash -c '/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd="flower-supernode --insecure --superlink localhost:9095 --node-config \"partition-id=0\""'
+
 networks:
   flwr-network: null

@@ -20,5 +20,7 @@ RUN git clone https://github.com/flwrlabs/flower.git
 
 WORKDIR /flower/baselines/fedbn
 
+COPY pyproject.toml .
+
 RUN pip install --no-cache-dir "click<8.2.0" "typer<0.12.0" && \
     pip install --no-cache-dir -e .
