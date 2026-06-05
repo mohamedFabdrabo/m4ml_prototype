@@ -127,38 +127,38 @@ num-server-rounds = 100
 fraction-fit = 1.0
 fraction-evaluate= 0.0
 min-evaluate-clients= 0
-min-available-clients= 10
+min-available-clients= 20
 local-epochs = 10
 learning-rate = 0.03
 
 # 0-0 0.5-0.5 1-1
-stragglers-fraction = 1
-mu = 1
+stragglers-fraction = 0.0
+mu = 0.0
 
 num-clients = 1000 # This parameter is used by the Server only, and does not change the size of the federation.
 
 [tool.flwr.app.config.dataset]
-path = "ylecun/mnist" #MNIST ylecun/mnist - CIFAR100 cifar100
+path = "cifar100" #MNIST ylecun/mnist - CIFAR100 cifar100
 power-law = true
 num-unique-labels-per-partition = 2
-num-unique-labels = 10 #MNIST 10 - CIFAR100 100
+num-unique-labels = 100 #MNIST 10 - CIFAR100 100
 preassigned-num-samples-per-label = 5
 seed=42
 mu = 1.0
 sigma = 2.0
 val-ratio = 0.1
-batch-size = 10 #MNIST 10 - CIFAR100 64
+batch-size = 64 #MNIST 10 - CIFAR100 64
 
 [tool.flwr.app.config.fit]
 drop-client = false # with FedProx, clients shouldn't be dropped even if they are stragglers
 
 [tool.flwr.app.config.model]
 #CIFAR100
-#name = "CIFAR100CNN"
-#num-classes = 100
+name = "CIFAR100CNN"
+num-classes = 100
 #MNIST
-name = "LogisticRegression"
-num-classes = 10
+#name = "LogisticRegression"
+#num-classes = 10
 
 
 #######################################################################

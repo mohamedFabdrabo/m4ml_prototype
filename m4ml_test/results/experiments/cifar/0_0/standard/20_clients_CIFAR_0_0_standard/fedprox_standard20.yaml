@@ -11,7 +11,7 @@ services:
     volumes:
     - ../../baselines/fedprox:/flower/baselines/fedprox
     - ../../flower/config.toml:/root/.flwr/config.toml
-    - ../../my_local_mnist:/data/mnist
+    - ../../my_local_cifar:/data/cifar
     deploy:
       resources:
         reservations:
@@ -30,7 +30,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../my_local_cifar:/data/cifar
     deploy:
       resources:
         limits:
@@ -51,7 +51,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../my_local_cifar:/data/cifar
     deploy:
       resources:
         limits:
@@ -71,7 +71,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../my_local_cifar:/data/cifar
     deploy:
       resources:
         limits:
@@ -91,7 +91,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../my_local_cifar:/data/cifar
     deploy:
       resources:
         limits:
@@ -111,7 +111,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../my_local_cifar:/data/cifar
     deploy:
       resources:
         limits:
@@ -131,7 +131,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../my_local_cifar:/data/cifar
     deploy:
       resources:
         limits:
@@ -151,7 +151,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../my_local_cifar:/data/cifar
     deploy:
       resources:
         limits:
@@ -171,7 +171,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../my_local_cifar:/data/cifar
     deploy:
       resources:
         limits:
@@ -191,7 +191,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../my_local_cifar:/data/cifar
     deploy:
       resources:
         limits:
@@ -211,7 +211,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../my_local_cifar:/data/cifar
     deploy:
       resources:
         limits:
@@ -231,7 +231,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../my_local_cifar:/data/cifar
     deploy:
       resources:
         limits:
@@ -251,7 +251,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../my_local_cifar:/data/cifar
     deploy:
       resources:
         limits:
@@ -271,7 +271,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../my_local_cifar:/data/cifar
     deploy:
       resources:
         limits:
@@ -291,7 +291,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../my_local_cifar:/data/cifar
     deploy:
       resources:
         limits:
@@ -311,7 +311,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../my_local_cifar:/data/cifar
     deploy:
       resources:
         limits:
@@ -331,7 +331,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../my_local_cifar:/data/cifar
     deploy:
       resources:
         limits:
@@ -351,7 +351,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../my_local_cifar:/data/cifar
     deploy:
       resources:
         limits:
@@ -371,7 +371,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../my_local_cifar:/data/cifar
     deploy:
       resources:
         limits:
@@ -391,7 +391,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../my_local_cifar:/data/cifar
     deploy:
       resources:
         limits:
@@ -411,7 +411,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../my_local_cifar:/data/cifar
     deploy:
       resources:
         limits:
