@@ -1,9 +1,0 @@
-{
-  "name": "reset-toxic",
-  "type": "reset_peer",
-  "stream": "upstream",
-  "toxicity": 0.5,
-  "attributes": {
-    "timeout": 100
-  }
-}

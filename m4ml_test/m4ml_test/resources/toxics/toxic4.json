@@ -1,9 +1,0 @@
-{
-  "name": "soft-reset-toxic-d",
-  "type": "reset_peer",
-  "stream": "downstream",
-  "toxicity": 0.85,
-  "attributes": {
-    "timeout": 600000
-  }
-}

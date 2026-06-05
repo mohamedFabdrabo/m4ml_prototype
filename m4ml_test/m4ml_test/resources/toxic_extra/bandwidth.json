@@ -1,9 +1,0 @@
-{
-  "name": "bandwidth-toxic",
-  "type": "bandwidth",
-  "stream": "upstream",
-  "toxicity": 0.5,
-  "attributes": {
-    "rate": 100
-  }
-}

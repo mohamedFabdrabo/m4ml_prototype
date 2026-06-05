@@ -1,7 +1,0 @@
-global:
-  scrape_interval: 5s
-
-scrape_configs:
-  - job_name: 'toxiproxy'
-    static_configs:
-      - targets: ['toxiproxy:8474']
