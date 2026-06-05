@@ -1,0 +1,118 @@
+name: fedprox_node
+services:
+  supernode-0:
+    image: flower_fedprox:v1.0
+    networks:
+    - flwr-network
+    environment:
+    - JAVA_TOOL_OPTIONS=-Xmx512m
+    volumes:
+    - ../../my_local_mnist:/data/mnist
+    - ../../../app/:/opt/japp
+    - ../../resources/test.ttl:/opt/model.ttl
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2.0G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode --insecure --superlink localhost:9095 --node-config 'partition-id=0'\""
+
+  supernode-1: 
+    image: flower_fedprox:v1.0
+    networks:
+    - flwr-network
+    environment:
+    - JAVA_TOOL_OPTIONS=-Xmx512m
+    volumes:
+    - ../../my_local_mnist:/data/mnist
+    - ../../../app/:/opt/japp
+    - ../../resources/test.ttl:/opt/model.ttl
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2.0G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode --insecure --superlink localhost:9095 --node-config 'partition-id=1'\""
+
+  supernode-2: 
+    image: flower_fedprox:v1.0
+    networks:
+    - flwr-network
+    environment:
+    - JAVA_TOOL_OPTIONS=-Xmx512m
+    volumes:
+    - ../../my_local_mnist:/data/mnist
+    - ../../../app/:/opt/japp
+    - ../../resources/test.ttl:/opt/model.ttl
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2.0G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode --insecure --superlink localhost:9095 --node-config 'partition-id=2'\""
+
+  supernode-3: 
+    image: flower_fedprox:v1.0
+    networks:
+    - flwr-network
+    environment:
+    - JAVA_TOOL_OPTIONS=-Xmx512m
+    volumes:
+    - ../../my_local_mnist:/data/mnist
+    - ../../../app/:/opt/japp
+    - ../../resources/test.ttl:/opt/model.ttl
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2.0G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode --insecure --superlink localhost:9095 --node-config 'partition-id=3'\""
+
+  supernode-4: 
+    image: flower_fedprox:v1.0
+    networks:
+    - flwr-network
+    environment:
+    - JAVA_TOOL_OPTIONS=-Xmx512m
+    volumes:
+    - ../../my_local_mnist:/data/mnist
+    - ../../../app/:/opt/japp
+    - ../../resources/test.ttl:/opt/model.ttl
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2.0G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode --insecure --superlink localhost:9095 --node-config 'partition-id=4'\""
+networks:
+  flwr-network: null

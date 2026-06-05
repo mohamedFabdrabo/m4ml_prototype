@@ -1,4 +1,11 @@
 BEGIN {
+    # Print metadata lines
+    print "# Type: m4ml"
+    print "# Amount of Clients: 5"
+    print "# Mu: 1.0"
+    print "# % Staggerers: 100"
+    print "Dataset: CIFAR"
+
     # Print the CSV header
     print "rounds,training loss,training accuracy,time"
     
