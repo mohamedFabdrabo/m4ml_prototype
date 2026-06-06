@@ -1,4 +1,4 @@
-"""fedprox: A Flower Baseline."""
+"""server.py: Unified logging and metrics file extraction server."""
 
 import json
 import os
@@ -8,7 +8,6 @@ from pathlib import Path
 from secrets import token_hex
 
 from easydict import EasyDict
-
 from flwr.common import log
 from flwr.server import Server
 from flwr.server.history import History
@@ -41,30 +40,46 @@ class ResultsSaverServer(Server):
 
 
 def history_saver(history: History, run_config: EasyDict):
-    """Save the history from the run to the results directory.
+    """Save the history from the run to the results directory dynamically."""
+    log(INFO, "Saving metrics history to persistent storage...")
 
-    Args:
-        history (History): The run's history
-        run_config (dict): The experiments configuration.
-    """
-    log(INFO, "................")
+    # --- DEFENSIVE CONFIG EXTRACTION ---
+    # Safely handle keys that might be missing in FedBN configurations
+    dataset_cfg = run_config.get("dataset", {})
+    algo_cfg = run_config.get("algorithm", {})
+
+    # Determine algorithm and dataset paths dynamically
+    algorithm_name = algo_cfg.get("name", run_config.get("algorithm-name", "UnknownAlgo"))
+    dataset_raw_path = dataset_cfg.get("path", run_config.get("dataset_path", "unknown_dataset"))
+    dataset_name = Path(str(dataset_raw_path)).name
+
+    num_clients = algo_cfg.get("num_clients", run_config.get("num-clients", 10))
+    batch_size = dataset_cfg.get("batch_size", run_config.get("batch-size", 32))
+    local_epochs = algo_cfg.get("local_epochs", run_config.get("local-epochs", 1))
+    num_rounds = algo_cfg.get("num_server_rounds", run_config.get("num-server-rounds", 10))
+    
+    # Conditional defaults for FedProx-specific options
+    is_powerlaw = dataset_cfg.get("power_law", False)
+    mu_val = algo_cfg.get("mu", 0.0)
+    strag_frac = algo_cfg.get("stragglers_fraction", 0.0)
+
+    # --- STRING SUFFIX GENERATION ---
     file_suffix: str = (
-        f"{'powerlaw' if run_config.dataset.power_law else ''}"
-        f"_C={run_config.algorithm.num_clients}"
-        f"_B={run_config.dataset.batch_size}"
-        f"_E={run_config.algorithm.local_epochs}"
-        f"_R={run_config.algorithm.num_server_rounds}"
-        f"_mu={run_config.algorithm.mu}"
-        f"_strag={run_config.algorithm.stragglers_fraction}"
+        f"{'powerlaw' if is_powerlaw else ''}"
+        f"_C={num_clients}"
+        f"_B={batch_size}"
+        f"_E={local_epochs}"
+        f"_R={num_rounds}"
+        f"_mu={mu_val}"
+        f"_strag={strag_frac}"
     )
-    path_file_suffix = f"{run_config.algorithm.name}" / Path(file_suffix)
-    dataset_path = Path(run_config.dataset.path)
-    save_results_as_pickle(
-        history, file_path=SAVE_PATH / dataset_path.name / path_file_suffix
-    )
-    save_config_file(
-        run_config, save_path=SAVE_PATH / dataset_path.name / path_file_suffix
-    )
+
+    path_file_suffix = Path(str(algorithm_name)) / Path(file_suffix)
+    final_output_dir = SAVE_PATH / dataset_name / path_file_suffix
+
+    # Save outputs to disk cleanly
+    save_results_as_pickle(history, file_path=final_output_dir)
+    save_config_file(run_config, save_path=final_output_dir)
 
 
 def save_results_as_pickle(
@@ -73,50 +88,20 @@ def save_results_as_pickle(
     extra_results: dict | None = None,
     default_filename: str = "results.pkl",
 ) -> None:
-    """Save results from simulation to pickle.
-
-    Parameters
-    ----------
-    history: History
-        History returned by start_simulation.
-    file_path: Union[str, Path]
-        Path to file to create and store both history and extra_results.
-        If path is a directory, the default_filename will be used.
-        path doesn't exist, it will be created. If file exists, a
-        randomly generated suffix will be added to the file name. This
-        is done to avoid overwritting results.
-    extra_results : Optional[Dict]
-        A dictionary containing additional results you would like
-        to be saved to disk. Default: {} (an empty dictionary)
-    default_filename: Optional[str]
-        File used by default if file_path points to a directory instead
-        to a file. Default: "results.pkl"
-    """
+    """Save results from simulation to pickle with collision fallback protection."""
     path = Path(file_path)
-
-    # ensure path exists
     path.mkdir(exist_ok=True, parents=True)
 
     def _add_random_suffix(path_: Path):
-        """Add a randomly generated suffix to the file name (so it doesn't.
-
-        overwrite the file).
-        """
         print(f"File `{path_}` exists! ")
         suffix = token_hex(4)
         print(f"New results to be saved with suffix: {suffix}")
         return path_.parent / (path_.stem + "_" + suffix + ".pkl")
 
-    def _complete_path_with_default_name(path_: Path):
-        """Append the default file name to the path."""
-        print("Using default filename")
-        return path_ / default_filename
-
     if path.is_dir():
-        path = _complete_path_with_default_name(path)
+        path = path / default_filename
 
     if path.is_file():
-        # file exists already
         path = _add_random_suffix(path)
 
     print(f"Results will be saved into: {path}")
@@ -125,21 +110,15 @@ def save_results_as_pickle(
     if extra_results is not None:
         data = {**data, **extra_results}
 
-    # save results to pickle
     with open(str(path), "wb") as handle:
         pickle.dump(data, handle, protocol=pickle.HIGHEST_PROTOCOL)
 
 
 def save_config_file(config: dict, save_path: Path):
-    """Save the experiment's config file to the relevant directory.
-
-    Args:
-        config (dict): Experiment config
-        file_path (Path):
-    """
+    """Save the experiment's config file to the relevant directory."""
     save_path = save_path / "config.json"
     if os.path.exists(save_path):
         log(INFO, "Config for this run has already been saved before")
     else:
         with open(save_path, "w", encoding="utf8") as fp:
-            json.dump(config, fp)
+            json.dump(config, fp, indent=4)

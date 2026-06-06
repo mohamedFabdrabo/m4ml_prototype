@@ -122,43 +122,50 @@ clientapp = "fedprox.client_app:app"
 
 [tool.flwr.app.config]
 [tool.flwr.app.config.algorithm]
-name = "FedProx"
-num-server-rounds = 100
+name = "FedBN" # FedProx - FedBN
+num-server-rounds = 3
 fraction-fit = 1.0
-fraction-evaluate= 0.0
-min-evaluate-clients= 0
-min-available-clients= 5
-local-epochs = 10
+fraction-evaluate= 1.0 # 0 FedProx - 1.0 FedBN
+min-evaluate-clients= 5 # 0 FedProx - == min-available-clients FedBN
+min-available-clients= 5 # 5 10 20 50 90
+local-epochs = 1 # 10 FedProx - 1 FedBN
 learning-rate = 0.03
 
 # 0-0 0.5-0.5 1-1
 stragglers-fraction = 0.0
 mu = 0.0
 
-num-clients = 1000 # This parameter is used by the Server only, and does not change the size of the federation.
+num-clients = 10 # 10 10 20 50 90
 
 [tool.flwr.app.config.dataset]
-path = "cifar100" #MNIST ylecun/mnist - CIFAR100 cifar100
+path = "ylecun/mnist" #MNIST ylecun/mnist - CIFAR100 cifar100
 power-law = true
-num-unique-labels-per-partition = 2
-num-unique-labels = 100 #MNIST 10 - CIFAR100 100
-preassigned-num-samples-per-label = 5
+num-unique-labels-per-partition = 10 # MNIST 10
+num-unique-labels = 10 #MNIST 10 - CIFAR100 100
+preassigned-num-samples-per-label = 20 # MNIST 20 15 10 10
 seed=42
-mu = 1.0
+mu = 0.0
 sigma = 2.0
 val-ratio = 0.1
-batch-size = 64 #MNIST 10 - CIFAR100 64
+batch-size = 10 #MNIST 10 - CIFAR100 64
+
+alpha = 100
 
 [tool.flwr.app.config.fit]
 drop-client = false # with FedProx, clients shouldn't be dropped even if they are stragglers
 
 [tool.flwr.app.config.model]
-#CIFAR100
-name = "CIFAR100CNN"
-num-classes = 100
-#MNIST
-#name = "LogisticRegression"
-#num-classes = 10
+# CNN CIFAR100
+# name = "CIFAR100CNN"
+# num-classes = 100
+# Logistic Regression MNIST
+# FedProx
+# name = "LogisticRegression"
+# num-classes = 10
+# CNN MNIST
+name = "FedBNCNN"
+num-classes = 10
+
 
 
 #######################################################################
