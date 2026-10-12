@@ -10,19 +10,30 @@ import java.util.concurrent.CompletionException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+/** Coordinates an external process with asynchronous component work. */
 public abstract class ProcessBundle implements Closeable {
 
+  /** Logger shared by process bundles. */
   public static final Logger log = LoggerFactory.getLogger(ProcessBundle.class);
 
   protected Process flowerProcess;
   ProcessBuilder builder;
 
+  /**
+   * Creates a bundle for the supplied external process command.
+   * @param pb builder used to start the process
+   */
   public ProcessBundle(ProcessBuilder pb) {
     this.builder = pb;
     pb.redirectErrorStream(true);
     log.debug(pb.command().toString());
   }
 
+  /**
+   * Starts the process and coordinates its completion with the component thread.
+   * @param componentThread completion handle for the associated component
+   * @return a future completed when bundle initialization or an associated task completes
+   */
   public CompletableFuture<?> attachTo(CompletableFuture<Void> componentThread) {
     try{
       log.info("Starting flower");
@@ -58,9 +69,11 @@ public abstract class ProcessBundle implements Closeable {
       return CompletableFuture.failedFuture(e);
     }
   }
+  /** Initializes bundle-specific services and returns their completion handle. */
   public abstract CompletableFuture<?> init(CompletableFuture<Integer> procFuture,
         CompletableFuture<Void> componentThread) throws IOException;
 
+  /** Forcibly terminates the external process when it is still running. */
   @Override
   public void close() {
     if (flowerProcess != null && flowerProcess.isAlive()) {

@@ -14,6 +14,7 @@ import org.uni.potsdam.components.Server;
 
 import static org.uni.potsdam.connector.Connectable.TIMEOUT_SECONDS;
 
+/** Manages the server component and its Flower SuperLink process. */
 public class ServerManager extends AbstractProcessManager{
 
   String flowerHostname = "localhost";
@@ -25,6 +26,14 @@ public class ServerManager extends AbstractProcessManager{
   int gRPCPort = 9092;
   Query query;
 
+  /**
+    * Creates a server manager, optionally using a custom SuperLink command.
+    *
+   * @param hostRBMQ RabbitMQ broker hostname
+   * @param portRBMQ RabbitMQ broker port
+   * @param pathToModel path to the SPARQL query file
+   * @param pb optional command used to launch the Flower SuperLink
+   */
   public ServerManager(String hostRBMQ,int portRBMQ,String pathToModel,ProcessBuilder pb){
     this(hostRBMQ, portRBMQ , pathToModel);
     if(pb != null) {
@@ -32,17 +41,25 @@ public class ServerManager extends AbstractProcessManager{
     }
   }
 
+  /**
+   * Creates a manager using the default Flower SuperLink command.
+   * @param hostRBMQ RabbitMQ broker hostname
+   * @param portRBMQ RabbitMQ broker port
+   * @param pathToQuery path to the SPARQL query file
+   */
   public ServerManager(String hostRBMQ,int portRBMQ,String pathToQuery) {
     this.hostRBMQ = hostRBMQ;
     this.portRBMQ = portRBMQ;
     query = QueryFactory.read(pathToQuery);
   }
   
+  /** Creates the server component managed by this instance. */
   @Override
   protected Server getComponent() {
     return new Server(hostRBMQ, portRBMQ,query);
   }
 
+  /** Waits until a TCP port accepts connections or the timeout elapses. */
   private void waitForPort(String host, int port, int timeoutSeconds) throws IOException {
     long limit = System.currentTimeMillis() + (timeoutSeconds * 1000L);
     while (System.currentTimeMillis() < limit) {
@@ -56,6 +73,7 @@ public class ServerManager extends AbstractProcessManager{
     throw new IOException("Timeout: Superlink not available on port " + port + " after " + timeoutSeconds + "s");
   }
 
+  /** Waits for a client request and starts Flower server processes when resources permit. */
   @Override
   public void handleIdle() throws InterruptedException {
     var server = (Server) activeComponent;
@@ -76,16 +94,25 @@ public class ServerManager extends AbstractProcessManager{
     }
   }
 
+  /** Process bundle that couples the Flower SuperLink with its gRPC client. */
   public class ServerProcessBundle extends ProcessBundle {
     FleetMethodHub gRPCClient;
     Server server;
 
+    /**
+     * Creates a server process bundle.
+     * @param server component receiving messages from the gRPC client
+     * @param flowerHostname hostname of the Flower SuperLink
+     * @param gRPCPort port of the Flower gRPC service
+     * @param pb command used to launch the SuperLink
+     */
     public ServerProcessBundle(Server server,String flowerHostname,int gRPCPort,ProcessBuilder pb) {
       super(pb);
       gRPCClient = new FleetMethodHub(flowerHostname,gRPCPort,server);
       this.server = server;
     }
 
+    /** Starts the gRPC client and Flower run process, then tracks their completion. */
     @Override
     public CompletableFuture<?> init(CompletableFuture<Integer> procFuture,
       CompletableFuture<Void> componentThread) throws IOException {
@@ -129,6 +156,7 @@ public class ServerManager extends AbstractProcessManager{
       return CompletableFuture.anyOf(procFuture,componentThread,gRPCClientRun);
     }
 
+    /** Stops the external processes and closes the gRPC client. */
     @Override
     public void close() {
       super.close();

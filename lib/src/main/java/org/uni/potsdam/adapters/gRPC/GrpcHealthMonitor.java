@@ -7,13 +7,20 @@ import io.grpc.health.v1.HealthGrpc;
 import io.grpc.stub.StreamObserver;
 import java.util.concurrent.CompletableFuture;
 
+/** Watches the health status of a gRPC service. */
 public class GrpcHealthMonitor {
     private final HealthGrpc.HealthStub healthStub;
 
+    /** Creates a health monitor for a managed gRPC channel. */
     public GrpcHealthMonitor(ManagedChannel channel) {
         this.healthStub = HealthGrpc.newStub(channel);
     }
 
+    /**
+     * Starts a health watch that fails if the service stops serving or the stream closes.
+     * @param serviceName gRPC service name, or empty string for overall server health
+     * @return future completed exceptionally when the service becomes unhealthy
+     */
     public CompletableFuture<Void> watchHealth(String serviceName) {
         CompletableFuture<Void> healthFuture = new CompletableFuture<>();
 

@@ -10,6 +10,7 @@ import java.util.concurrent.ArrayBlockingQueue;
 import org.uni.potsdam.types.Message;
 import org.uni.potsdam.types.MessageType;
 
+/** RabbitMQ connector that consumes monitor messages and observes deleted queues. */
 public class MonitorConnector extends Connector {
 
   private final String MONITOR_QUEUE_IN = "monitor-QI";
@@ -23,10 +24,18 @@ public class MonitorConnector extends Connector {
     }
   );
 
+  /**
+   * Creates a monitor connector.
+   * @param hostRBMQ RabbitMQ broker hostname
+   * @param port broker port
+   * @param queue queue receiving monitor messages
+   * @throws IOException if connector setup fails
+   */
   public MonitorConnector(String hostRBMQ,int port,ArrayBlockingQueue<Message> queue) throws IOException {
     super(hostRBMQ,port,queue);
   }
 
+  /** Declares monitor queues and subscribes to broker queue-deletion events. */
   @Override
   public void connect() {
     super.connect();
@@ -72,6 +81,7 @@ public class MonitorConnector extends Connector {
     });
   }
 
+  /** Publishes a monitor message unless its target queue is known to be deleted. */
   @Override
   public boolean publish(Message message) {
     if(deadIDs.remove(message.id) != null) {
@@ -86,6 +96,7 @@ public class MonitorConnector extends Connector {
     );
   }
 
+  /** Deletes monitor-owned broker resources. */
   @Override
   void finish() throws IOException {
     var e = new IOException();

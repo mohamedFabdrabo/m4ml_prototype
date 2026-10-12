@@ -18,15 +18,24 @@ import java.security.*;
 import java.security.spec.*;
 import java.util.Arrays;
 
+/** Validates Flower public-key consistency and request timestamp signatures on the server. */
 public class GRPCServerSideInterceptor implements ServerInterceptor,FlowerAdapter {
 
         /**Define the two variables which will be used to compare public keys from the same client between different requests.*/
+    /** Public key bytes first received from the calling node. */
         public byte[] public_keyRaw;
+    /** Parsed public key used to verify authentication signatures. */
         public PublicKey pubKey;
 
         /**
          * The function interceptCall contains the relevant modifications.
-         * The public key as well as the signature will be tested in terms of correctness.
+        * The public key as well as the signature will be tested in terms of correctness.
+        * @param serverCall pending server call
+        * @param metadata request metadata containing authentication fields
+        * @param next handler invoked after authentication succeeds
+        * @param <ReqT> request message type
+        * @param <RespT> response message type
+        * @return listener for the authenticated server call
         */
         @Override
         public <ReqT, RespT> ServerCall.Listener<ReqT> interceptCall(

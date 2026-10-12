@@ -11,23 +11,37 @@ import org.slf4j.LoggerFactory;
 import org.uni.potsdam.components.AbstractComponent;
 import static org.uni.potsdam.connector.Connectable.TIMEOUT_SECONDS;
 
+/** Manages the lifecycle of a component and its associated external process. */
 public abstract class AbstractProcessManager implements Runnable {
 
+  /** Logger shared by process managers. */
   public static final Logger log = LoggerFactory.getLogger(AbstractProcessManager.class);
 
   private static final long MIN_FREE_SYSTEM_RAM_MB = 1024;
   private static final long MIN_JAVA_HEAP_MB = 256;       
   private static final int MIN_CORES = 2;
 
+  /** RabbitMQ broker hostname used by the managed component. */
   protected String hostRBMQ;
+  /** RabbitMQ broker port used by the managed component. */
   protected int portRBMQ;
   private volatile boolean running = true;
+  /** Component currently managed by this process manager, if any. */
   protected AbstractComponent activeComponent;
   private CompletableFuture<?> componentsHandle;
 
+  /**
+   * Creates the component instance managed during the next lifecycle iteration.
+   * @return newly created component
+   */
   protected abstract AbstractComponent getComponent();
+  /**
+   * Performs manager-specific work while its component is idle.
+   * @throws InterruptedException if the idle operation is interrupted
+   */
   protected abstract void handleIdle() throws InterruptedException;
 
+  /** Runs the component lifecycle until stopped or interrupted. */
   @Override
   public void run() {
     while(running && !Thread.currentThread().isInterrupted()) {
@@ -59,6 +73,11 @@ public abstract class AbstractProcessManager implements Runnable {
     }
   }
 
+  /**
+   * Advances a component according to its current lifecycle status.
+   * @param component component whose status is checked
+   * @throws InterruptedException if lifecycle waiting is interrupted
+   */
   protected void manageLifecycle(AbstractComponent component) throws InterruptedException {
     switch(component.getStatus()) {
       case CLOSED -> {
@@ -74,6 +93,7 @@ public abstract class AbstractProcessManager implements Runnable {
     }
   }
 
+  /** Stops the manager and closes its active component. */
   public void stop() {
     log.debug("Stopping");
     this.running = false;
@@ -83,6 +103,10 @@ public abstract class AbstractProcessManager implements Runnable {
   }
 
 
+  /**
+   * Checks that available memory, Java heap, and processor count meet minimum requirements.
+   * @return {@code true} when the environment meets all configured minimums
+   */
   public static boolean isEnvironmentSuitable() {
 
     Runtime runtime = Runtime.getRuntime();

@@ -22,25 +22,32 @@ import org.uni.potsdam.types.Message;
 
 import com.google.protobuf.ByteString;
 
+/** Creates and stores the per-node keys and signed timestamps used by Flower authentication. */
 public class Authentification implements FlowerAdapter{
 
   private int proto_methods = Category.values().length;
+  /** Authentication tokens indexed by Flower node identifier. */
   public ConcurrentHashMap<String, AuthentificationToken> authentificationMap;
+  /** gRPC metadata headers populated for each Flower operation category. */
   public Map<Category,Metadata> stubMetadata;
 
+  /** Creates authentication state with the given initial map capacity. */
   public Authentification(int initialCapacity) {
     authentificationMap = new ConcurrentHashMap<>(initialCapacity);
     stubMetadata = new HashMap<Category,Metadata>(proto_methods);
   }
 
+  /** Prepares authentication material for the node and operation described by a message. */
   public void prepareAuthentification(Message message) throws InvalidAlgorithmParameterException, NoSuchAlgorithmException, NoSuchProviderException, SignatureException, InvalidKeyException, IOException {
     prepareAuthentification(message.category,message.id);
   }
 
+  /** Returns the PEM-encoded public key for a previously initialized node. */
   public ByteString getPublicKeyFor(String nodeIdentifier) {
     return ByteString.copyFrom(authentificationMap.get(nodeIdentifier).getPublicKey());
   }
 
+  /** Creates a key pair on first use or signs a fresh timestamp for the node and operation. */
   public void prepareAuthentification(Category methodIdentifier, String nodeIdentifier) throws InvalidAlgorithmParameterException, NoSuchAlgorithmException, NoSuchProviderException, SignatureException, InvalidKeyException, IOException {
 
     AuthentificationToken oldToken = authentificationMap.get(nodeIdentifier);
@@ -90,6 +97,7 @@ public class Authentification implements FlowerAdapter{
     return pem;
   }
 
+  /** Returns the mutable gRPC metadata headers associated with an operation. */
   public Metadata getMetadata(Category method) {
     if(!stubMetadata.containsKey(method)) {
       stubMetadata.put(method,new Metadata());
@@ -104,10 +112,12 @@ public class Authentification implements FlowerAdapter{
   }
 
 
+  /** Adds the message node's timestamp, public key, and signature to its operation headers. */
   public void assignAuthenticationMetadata(Message message){
     assignAuthenticationMetadata(message.category, message.id);
   }
 
+  /** Replaces authentication headers for an operation with the selected node's credentials. */
   public void assignAuthenticationMetadata(Category method, String nodeID){
     var token = authentificationMap.get(nodeID);
     var metadata = stubMetadata.get(method);
@@ -121,6 +131,7 @@ public class Authentification implements FlowerAdapter{
     metadata.put(Metadata.Key.of(SIGNATURE_HEADER, Metadata.BINARY_BYTE_MARSHALLER), token.getSignature(method));
   }
 
+  /** Per-node public key and signed timestamps, indexed by Flower operation. */
   public class AuthentificationToken {
 
     private Map<Category,String> timestamps;
@@ -128,6 +139,7 @@ public class Authentification implements FlowerAdapter{
     private Map<Category,byte[]> signatures;
     private PrivateKey privateKey;
 
+    /** Creates a token from its key, timestamp, and signature state. */
     public AuthentificationToken(
         Map<Category,String> timestamps, byte[] public_key, 
         Map<Category,byte[]> signatures, PrivateKey privateKey) {
@@ -137,14 +149,17 @@ public class Authentification implements FlowerAdapter{
         this.privateKey = privateKey;
     }
 
+    /** Returns the timestamp most recently signed for an operation. */
     public String getTimestamp(Category method) {
         return timestamps.get(method);
     }
 
+    /** Stores a timestamp for an operation. */
     public void setTimestamp(Category method,String timestamp) {
       timestamps.put(method,timestamp);
     }
 
+    /** Signs the stored timestamp for an operation with this token's private key. */
     public void signTimestamp(Category method) throws NoSuchAlgorithmException, NoSuchProviderException, InvalidKeyException, SignatureException {
       Signature signature = Signature.getInstance(SIGNATURENAME, CRYPTOPROVIDER);
       signature.initSign(privateKey);
@@ -152,10 +167,12 @@ public class Authentification implements FlowerAdapter{
       signatures.put(method,signature.sign());
     }
 
+    /** Returns the PEM-encoded public key bytes. */
     public byte[] getPublicKey() {
         return this.public_key;
     }
 
+    /** Returns the signature associated with an operation. */
     public byte[] getSignature(Category method) {
         return signatures.get(method);
     }

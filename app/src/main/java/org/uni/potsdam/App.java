@@ -27,6 +27,7 @@ class ConnectionOptions {
   int portRBMQ;
 }
 
+/** Command-line entry point for starting the M4ML server, client, or monitor. */
 @Command(
   name = "m4ml",
   subcommands = { App.ServerCmd.class, App.ClientCmd.class, App.MonitorCmd.class },
@@ -35,6 +36,12 @@ class ConnectionOptions {
 )
 public class App implements Runnable {
 
+  /**
+   * Splits a command string into arguments while preserving quoted arguments.
+   *
+   * @param command command line to tokenize; {@code null} or empty input returns {@code null}
+   * @return a process builder that inherits the current process I/O, or {@code null}
+   */
   public static ProcessBuilder createProcess(String command) {
     if(command != null && !command.isEmpty()){
       List<String> list = new ArrayList<>();
@@ -50,15 +57,22 @@ public class App implements Runnable {
     }
   }
 
+  /** Logger shared by the command-line commands. */
   public static final Logger log = LoggerFactory.getLogger(App.class);
 
   @Spec CommandSpec spec;
 
+  /**
+    * Runs the command-line application and exits with its result code.
+    *
+   * @param args command-line arguments
+   */
   public static void main(String[] args) {
     int exitCode = new CommandLine(new App()).execute(args);
     System.exit(exitCode);
   }
 
+  /** Reports a usage error when no subcommand is supplied. */
   @Override
   public void run() {
     throw new ParameterException(spec.commandLine(), "Missing required subcommand");
