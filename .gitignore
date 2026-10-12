@@ -16,9 +16,13 @@ deployment/env/
 
 m4ml_test/.git
 m4ml_test/.gitignore
+m4ml_test/quickstart-docker/
 
 # Ignore Gradle build output directory
 build
 
 # Ignore Kotlin plugin data
 .kotlin
+
+.vscode
+NOTES.md

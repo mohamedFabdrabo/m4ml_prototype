@@ -5,7 +5,7 @@ COPY --from=eclipse-temurin:21 $JAVA_HOME $JAVA_HOME
 ENV PATH="${JAVA_HOME}/bin:${PATH}"
 
 RUN pip install --upgrade pip
-RUN pip install flwr
+RUN pip install flwr:1.30
 
 RUN pip install torch torchvision --index-url https://download.pytorch.org/whl/cu130
 

@@ -91,6 +91,7 @@ public class ServerManager extends AbstractProcessManager{
       CompletableFuture<Void> componentThread) throws IOException {
       waitForPort(flowerHostname,gRPCPort,30);
       CompletableFuture<Void> gRPCClientRun = CompletableFuture.runAsync(gRPCClient);
+      runCommand.redirectErrorStream(true);
       var runProcess = runCommand.start();
       CompletableFuture<Void> runFuture = runProcess.onExit()
       .thenApply(p -> {
