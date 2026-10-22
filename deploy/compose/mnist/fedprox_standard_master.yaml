@@ -6,14 +6,14 @@ services:
     ports:
     - "9092:9092"
     build:
-      context: ../dockerfiles/
+      context: ../../docker/
       dockerfile: Dockerfile_fedprox
     networks:
     - flwr-network
     volumes:
-    - ../../baselines/fedprox:/flower/baselines/fedprox
+    - ../../../benchmarks/baselines/fedprox:/flower/baselines/fedprox
     - ../../flower/config.toml:/root/.flwr/config.toml
-    - ../../my_local_mnist:/data/mnist
+    - ../../../benchmarks/datasets/my_local_mnist:/data/mnist
     deploy:
       resources:
         reservations:
@@ -32,7 +32,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../../benchmarks/datasets/my_local_mnist:/data/mnist
     deploy:
       resources:
         limits:
@@ -53,7 +53,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../../benchmarks/datasets/my_local_mnist:/data/mnist
     deploy:
       resources:
         limits:
@@ -73,7 +73,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../../benchmarks/datasets/my_local_mnist:/data/mnist
     deploy:
       resources:
         limits:
@@ -93,7 +93,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../../benchmarks/datasets/my_local_mnist:/data/mnist
     deploy:
       resources:
         limits:
@@ -113,7 +113,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../../benchmarks/datasets/my_local_mnist:/data/mnist
     deploy:
       resources:
         limits:

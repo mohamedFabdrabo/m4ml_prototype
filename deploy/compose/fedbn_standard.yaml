@@ -49,12 +49,12 @@ services:
     image: flower_fedbn:v1.0
     container_name: superlink
     build:
-      context: ../dockerfiles/
+      context: ../docker/
       dockerfile: Dockerfile_fedprox
     networks:
     - flwr-network
     volumes:
-    - ../baselines/fedbn:/flower/baselines/fedbn
+    - ../../benchmarks/baselines/fedbn:/flower/baselines/fedbn
     deploy:
       resources:
         reservations:
@@ -73,7 +73,7 @@ services:
     depends_on:
     - toxiproxy
     volumes:
-    - ../baselines/fedbn:/flower/baselines/fedbn
+    - ../../benchmarks/baselines/fedbn:/flower/baselines/fedbn
     environment:
     - FLWR_DATA_DIR=/flower/baselines/fedbn/data
     deploy:
@@ -95,7 +95,7 @@ services:
     depends_on:
     - toxiproxy
     volumes:
-    - ../baselines/fedbn:/flower/baselines/fedbn
+    - ../../benchmarks/baselines/fedbn:/flower/baselines/fedbn
     environment:
     - FLWR_DATA_DIR=/flower/baselines/fedbn/data
     deploy:
@@ -117,7 +117,7 @@ services:
     depends_on:
     - toxiproxy
     volumes:
-    - ../baselines/fedbn:/flower/baselines/fedbn
+    - ../../benchmarks/baselines/fedbn:/flower/baselines/fedbn
     environment:
     - FLWR_DATA_DIR=/flower/baselines/fedbn/data
     deploy:
@@ -139,7 +139,7 @@ services:
     depends_on:
     - toxiproxy
     volumes:
-    - ../baselines/fedbn:/flower/baselines/fedbn
+    - ../../benchmarks/baselines/fedbn:/flower/baselines/fedbn
     environment:
     - FLWR_DATA_DIR=/flower/baselines/fedbn/data
     deploy:
@@ -161,7 +161,7 @@ services:
     depends_on:
     - toxiproxy
     volumes:
-    - ../baselines/fedbn:/flower/baselines/fedbn
+    - ../../benchmarks/baselines/fedbn:/flower/baselines/fedbn
     environment:
     - FLWR_DATA_DIR=/flower/baselines/fedbn/data
     deploy:
@@ -183,7 +183,7 @@ services:
     depends_on:
     - toxiproxy
     volumes:
-    - ../baselines/fedbn:/flower/baselines/fedbn
+    - ../../benchmarks/baselines/fedbn:/flower/baselines/fedbn
     environment:
     - FLWR_DATA_DIR=/flower/baselines/fedbn/data
     deploy:
@@ -205,7 +205,7 @@ services:
     depends_on:
     - toxiproxy
     volumes:
-    - ../baselines/fedbn:/flower/baselines/fedbn
+    - ../../benchmarks/baselines/fedbn:/flower/baselines/fedbn
     environment:
     - FLWR_DATA_DIR=/flower/baselines/fedbn/data
     deploy:
@@ -227,7 +227,7 @@ services:
     depends_on:
     - toxiproxy
     volumes:
-    - ../baselines/fedbn:/flower/baselines/fedbn
+    - ../../benchmarks/baselines/fedbn:/flower/baselines/fedbn
     environment:
     - FLWR_DATA_DIR=/flower/baselines/fedbn/data
     deploy:
@@ -249,7 +249,7 @@ services:
     depends_on:
     - toxiproxy
     volumes:
-    - ../baselines/fedbn:/flower/baselines/fedbn
+    - ../../benchmarks/baselines/fedbn:/flower/baselines/fedbn
     environment:
     - FLWR_DATA_DIR=/flower/baselines/fedbn/data
     deploy:
@@ -271,7 +271,7 @@ services:
     depends_on:
     - toxiproxy
     volumes:
-    - ../baselines/fedbn:/flower/baselines/fedbn
+    - ../../benchmarks/baselines/fedbn:/flower/baselines/fedbn
     environment:
     - FLWR_DATA_DIR=/flower/baselines/fedbn/data
     deploy:

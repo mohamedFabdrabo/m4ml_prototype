@@ -4,13 +4,13 @@ services:
     image: flower_fedprox:v1.0
     container_name: superlink
     build:
-      context: ../dockerfiles/
+      context: ../../docker/
       dockerfile: Dockerfile_fedprox
     networks:
     - flwr-network
     volumes:
-    - ../../my_local_mnist:/data/mnist
-    - ../../baselines/fedprox:/flower/baselines/fedprox
+    - ../../../benchmarks/datasets/my_local_mnist:/data/mnist
+    - ../../../benchmarks/baselines/fedprox:/flower/baselines/fedprox
     - ../../flower/config.toml:/root/.flwr/config.toml
     deploy:
       resources:
@@ -30,7 +30,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../../benchmarks/datasets/my_local_mnist:/data/mnist
     deploy:
       resources:
         limits:
@@ -51,7 +51,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../../benchmarks/datasets/my_local_mnist:/data/mnist
     deploy:
       resources:
         limits:
@@ -71,7 +71,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../../benchmarks/datasets/my_local_mnist:/data/mnist
     deploy:
       resources:
         limits:
@@ -91,7 +91,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../../benchmarks/datasets/my_local_mnist:/data/mnist
     deploy:
       resources:
         limits:
@@ -111,7 +111,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../../benchmarks/datasets/my_local_mnist:/data/mnist
     deploy:
       resources:
         limits:
@@ -131,7 +131,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../../benchmarks/datasets/my_local_mnist:/data/mnist
     deploy:
       resources:
         limits:
@@ -151,7 +151,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../../benchmarks/datasets/my_local_mnist:/data/mnist
     deploy:
       resources:
         limits:
@@ -171,7 +171,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../../benchmarks/datasets/my_local_mnist:/data/mnist
     deploy:
       resources:
         limits:
@@ -191,7 +191,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../../benchmarks/datasets/my_local_mnist:/data/mnist
     deploy:
       resources:
         limits:
@@ -211,7 +211,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../../benchmarks/datasets/my_local_mnist:/data/mnist
     deploy:
       resources:
         limits:

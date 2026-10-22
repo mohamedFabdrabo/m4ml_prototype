@@ -4,13 +4,13 @@ services:
     image: flower_moon:v1.0
     container_name: superlink
     build:
-      context: ../dockerfiles/
+      context: ../docker/
       dockerfile: Dockerfile_fedprox
     networks:
     - flwr-network
     volumes:
-    - ../baselines/moon/moon/server2.py:/flower/baselines/moon/moon/server2.py
-    - ../baselines/moon/moon/conf/base.yaml:/flower/baselines/moon/moon/conf/base.yaml
+    - ../../benchmarks/baselines/moon/moon/server2.py:/flower/baselines/moon/moon/server2.py
+    - ../../benchmarks/baselines/moon/moon/conf/base.yaml:/flower/baselines/moon/moon/conf/base.yaml
     deploy:
       resources:
         reservations:
@@ -28,7 +28,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../baselines/moon/moon/client2.py:/flower/baselines/moon/moon/client2.py
+    - ../../benchmarks/baselines/moon/moon/client2.py:/flower/baselines/moon/moon/client2.py
     deploy:
       mode: replicated
       replicas: 5

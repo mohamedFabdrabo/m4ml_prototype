@@ -7,7 +7,7 @@ services:
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../../benchmarks/datasets/my_local_mnist:/data/mnist
     - ../../../app/:/opt/japp
     - ../../resources/test.ttl:/opt/model.ttl
     deploy:
@@ -30,7 +30,7 @@ services:
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../../benchmarks/datasets/my_local_mnist:/data/mnist
     - ../../../app/:/opt/japp
     - ../../resources/test.ttl:/opt/model.ttl
     deploy:
@@ -53,7 +53,7 @@ services:
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../../benchmarks/datasets/my_local_mnist:/data/mnist
     - ../../../app/:/opt/japp
     - ../../resources/test.ttl:/opt/model.ttl
     deploy:
@@ -76,7 +76,7 @@ services:
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../../benchmarks/datasets/my_local_mnist:/data/mnist
     - ../../../app/:/opt/japp
     - ../../resources/test.ttl:/opt/model.ttl
     deploy:
@@ -99,7 +99,7 @@ services:
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../../benchmarks/datasets/my_local_mnist:/data/mnist
     - ../../../app/:/opt/japp
     - ../../resources/test.ttl:/opt/model.ttl
     deploy:

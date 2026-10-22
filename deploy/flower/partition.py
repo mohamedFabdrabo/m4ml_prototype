@@ -2,26 +2,21 @@ import argparse
 import os
 import random
 import shutil
-import matplotlib.pyplot as plt
 import yaml
-import numpy as np
-import pandas as pd
 import argparse
-from datasets import Dataset, Features,Image,ClassLabel
-from flwr_datasets.partitioner import DirichletPartitioner,IidPartitioner, Partitioner
-from flwr_datasets.visualization import plot_label_distributions
 
 IMAGE_VERSION = "node:v2.0"
 
-def load_local_data(data,instances: str,labels: str,features: Features):
+def load_local_data(data,instances: str,labels: str,features):
     """Load local .npz file and return a dictionary compatible with Hugging Face."""
     train_dict = {
         "data": data[instances],
         "label": data[labels]
     }
+    from datasets import Dataset
     return Dataset.from_dict(train_dict,features=features)
 
-def get_partitioner(dataset: Dataset, type: str = "dirichlet", alpha: float = 0.1,num_partitions: int = 5, **kwargs):
+def get_partitioner(dataset, type: str = "dirichlet", alpha: float = 0.1,num_partitions: int = 5, **kwargs):
     """
     Creates and returns a partitioner assigned to the provided dataset.
 
@@ -30,6 +25,7 @@ def get_partitioner(dataset: Dataset, type: str = "dirichlet", alpha: float = 0.
         type: "dirichlet" or "iid".
         num_partitions: Total number of clients.
     """
+    from flwr_datasets.partitioner import DirichletPartitioner, IidPartitioner
     if type.lower() == "dirichlet":
         alpha = kwargs.get("alpha", alpha)
         partitioner = DirichletPartitioner(
@@ -47,14 +43,14 @@ def get_partitioner(dataset: Dataset, type: str = "dirichlet", alpha: float = 0.
     partitioner.dataset = dataset
     return partitioner
 
-def prepare_partitions(partitioner: Partitioner,path_to_dict: str):
+def prepare_partitions(partitioner,path_to_dict: str):
     for i in range(partitioner.num_partitions):
         partition_path = os.path.join(path_to_dict,f"partition_{i}")
         if not os.path.exists(partition_path):
             partition = partitioner.load_partition(i)
             partition.save_to_disk(partition_path)
 
-def make_partitions(partitioner: list[Partitioner],path_to_dict: str):
+def make_partitions(partitioner,path_to_dict: str):
     count = 0
     for pt in partitioner:
         for i in range(pt.num_partitions):
@@ -70,6 +66,8 @@ def clear_and_make_dir(path:str):
     os.makedirs(path)
 
 def create_splits(file_path:str,dest_path:str,outer_partitions:int,inner_partitions:int, proportion:float,evenness:float,unevenness:float,labels):
+    import numpy as np
+    from datasets import Features, Image, ClassLabel
     data = np.load(file_path,allow_pickle=True)
 
     features = Features({
@@ -112,6 +110,8 @@ def create_splits(file_path:str,dest_path:str,outer_partitions:int,inner_partiti
 
 
 def create_partitions(file_path:str,dest_path:str,partition_counts:int, alpha_train:float,alpha_test:float,labels):
+    import numpy as np
+    from datasets import Features, Image, ClassLabel
     data = np.load(file_path,allow_pickle=True)
 
     features = Features({
@@ -147,6 +147,9 @@ def create_partitions(file_path:str,dest_path:str,partition_counts:int, alpha_tr
         dt_ex.save_to_disk(os.path.join(test_dir,"server"))
 
 def analyze_partitions(partitioner, alpha:float, save_path: str = "", show: bool = False):
+    import matplotlib.pyplot as plt
+    import pandas as pd
+    from flwr_datasets.visualization import plot_label_distributions
     """
     Improved printing logic: Prints table to console and handles plot.
     """
@@ -207,24 +210,32 @@ def analyze_partitions(partitioner, alpha:float, save_path: str = "", show: bool
     plt.close(fig) # Memory management
     return df
 
-def generate_m4ml_compose(partition_counts:int,data_base_path: str,superlink_address: str):
+def generate_m4ml_compose(partition_counts:int,superlink_address: str,output_path: str):
     compose = {
         'name': 'flower_standard',
         'services': {
             'rabbitmq': {
                 'image': 'rabbit_plug:management',
+                'build': {
+                    'context': '../docker/',
+                    'dockerfile': 'Dockerfile_rabbit'
+                },
                 'container_name': 'rabbitmq',
                 'networks': ['flwr-network']
             },
             'monitor': {
-                'image': IMAGE_VERSION,
+                'image': 'node:v2.0',
+                'build': {
+                    'context': '../docker/',
+                    'dockerfile': 'Dockerfile_node_pytorch_mon'
+                },
                 'container_name': 'monitor',
                 'networks': ['flwr-network'],
                 'depends_on': ['rabbitmq'],
                 'environment': ['JAVA_TOOL_OPTIONS=-Xmx512m'],
                 'volumes': [
-                    './flower/config.toml:/root/.flwr/config.toml',
-                    './app:/opt/japp'
+                    '../flower/config.toml:/root/.flwr/config.toml',
+                    '../../app/build/install/app:/opt/japp'
                 ],
                 'command': 'bash -c "/opt/japp/bin/app monitor --rbmq-host=rabbitmq --strictness=0.80 --max-synonyms=10"'
             }
@@ -236,17 +247,17 @@ def generate_m4ml_compose(partition_counts:int,data_base_path: str,superlink_add
 
     if superlink_address == "superlink":
         compose['services']['superlink'] = {
-            'image': IMAGE_VERSION,
+            'image': 'node:v2.0',
             'container_name': 'superlink',
             'depends_on': ['rabbitmq'],
             'networks': ['flwr-network'],
             'environment': ['JAVA_TOOL_OPTIONS=-Xmx512m'],
             'volumes': [
-                './flower/config.toml:/root/.flwr/config.toml',
-                './flower/quickstart-docker:/quickstart-docker',
-                f'{data_base_path}/data/test/server:/quickstart-docker/partition_eval',
-                './resources/example_query.rq:/opt/query.rq',
-                './app:/opt/japp'
+                '../flower/config.toml:/root/.flwr/config.toml',
+                '../../benchmarks/baselines/quickstart-docker:/quickstart-docker',
+                f'../flower/cifar-10-batches-py/data/test/partition_{min(9, partition_counts - 1)}:/quickstart-docker/partition_eval',
+                '../resources/example_query.rq:/opt/query.rq',
+                '../../app/build/install/app:/opt/japp'
             ],
             'deploy': {
                 'resources': {
@@ -260,21 +271,21 @@ def generate_m4ml_compose(partition_counts:int,data_base_path: str,superlink_add
                 }
             },
             'working_dir': '/quickstart-docker',
-            'command': 'bash -c "/opt/japp/bin/app server --rbmq-host=rabbitmq --query-path=/opt/query.rq"'
+            'command': 'bash -c "/opt/japp/bin/app server --rbmq-host=rabbitmq --query-path=/opt/query.rq --cmd=\\\"flower-superlink --insecure\\\""'
         }
 
     for i in range(0, partition_counts):
-        node_name = f'supernode_{i}'
+        node_name = f'super_node_{i}'
         compose['services'][node_name] = {
-            'image': IMAGE_VERSION,
+            'image': 'node:v2.0',
             'networks': ['flwr-network'],
             'depends_on': ['rabbitmq'],
             'environment': ['JAVA_TOOL_OPTIONS=-Xmx512m'],
             'volumes': [
-                './app:/opt/japp',
-                f'{data_base_path}/data/train/partition_{i}:/partition_train',
-                f'{data_base_path}/data/test/partition_{i}:/partition_eval',
-                './resources/test.ttl:/opt/model.ttl'
+                '../../app/build/install/app:/opt/japp',
+                f'../flower/cifar-10-batches-py/data/train/partition_{i}:/partition_train',
+                f'../flower/cifar-10-batches-py/data/test/partition_{i}:/partition_eval',
+                '../resources/test.ttl:/opt/model.ttl'
             ],
             'deploy': {
                 'resources': {
@@ -291,12 +302,22 @@ def generate_m4ml_compose(partition_counts:int,data_base_path: str,superlink_add
                     }
                 }
             },
-            'command': 'bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl"'
+            'command': 'bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\\\"flower-supernode --insecure --superlink localhost:9095\\\""'
         }
 
-    # 5. File Serialization Engine
-    with open('node_standard.yaml', 'w') as f:
+    with open(output_path, 'w') as f:
         yaml.dump(compose, f, sort_keys=False, default_flow_style=False)
+
+def get_partition_ids(data_base_path: str, split: str):
+    split_path = os.path.join(data_base_path, "data", split)
+    partition_ids = []
+    for name in os.listdir(split_path):
+        prefix = "partition_"
+        if name.startswith(prefix) and name[len(prefix):].isdigit():
+            partition_path = os.path.join(split_path, name)
+            if os.path.isdir(partition_path):
+                partition_ids.append(int(name[len(prefix):]))
+    return sorted(partition_ids)
 
 def generate_flower_compose(partition_counts:int,data_base_path: str,superlink_address: str):
     compose = {
@@ -389,12 +410,13 @@ def main():
     parser.add_argument("--proportion", type=float )
     parser.add_argument("--alpha_even", type=float )
     parser.add_argument("--alpha_uneven", type=float )
+    parser.add_argument("--compose_output", type=str)
 
     args = parser.parse_args()
 
     try:
         target_labels = set(args.labels) if args.labels else set()
-        nodes = args.nodes * args.sub_nodes
+        nodes = args.nodes * args.sub_nodes if args.nodes is not None and args.sub_nodes is not None else None
         if args.partition:
             create_partitions(
                 args.file_path,
@@ -419,7 +441,12 @@ def main():
         if args.flower:
             generate_flower_compose(nodes,args.dest_path,args.superlink)
         elif args.m4ml:
-            generate_m4ml_compose(nodes,args.dest_path,args.superlink)
+            train_ids = get_partition_ids(args.dest_path, "train")
+            test_ids = get_partition_ids(args.dest_path, "test")
+            if not train_ids or train_ids != test_ids or train_ids != list(range(len(train_ids))):
+                raise ValueError("Train and test partitions must have matching, contiguous partition IDs starting at 0")
+            output_path = args.compose_output or os.path.join(os.path.dirname(__file__), "..", "compose", "node_standard.generated.yaml")
+            generate_m4ml_compose(len(train_ids),args.superlink,output_path)
 
         print("\n✨ Setup complete!")
     except Exception as e:

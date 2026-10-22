@@ -3,7 +3,7 @@ services:
   rabbitmq:
     image: rabbit_plug:management
     build:
-      context: ../dockerfiles/
+      context: ../docker/
       dockerfile: Dockerfile_rabbit
     container_name: rabbitmq
     networks:
@@ -58,7 +58,7 @@ services:
     image: flower_fedbn:v1.0
     container_name: monitor
     build:
-      context: ../dockerfiles/
+      context: ../docker/
       dockerfile: Dockerfile_fedbn
     networks:
     - flwr-network
@@ -84,7 +84,7 @@ services:
     - ../flower/config.toml:/root/.flwr/config.toml
     - ../resources/example_query.rq:/opt/query.rq
     - ../../app:/opt/japp
-    - ../baselines/fedbn:/flower/baselines/fedbn
+    - ../../benchmarks/baselines/fedbn:/flower/baselines/fedbn
     deploy:
       resources:
         reservations:
@@ -107,7 +107,7 @@ services:
     volumes:
     - ../../app:/opt/japp
     - ../resources/test.ttl:/opt/model.ttl
-    - ../baselines/fedbn:/flower/baselines/fedbn
+    - ../../benchmarks/baselines/fedbn:/flower/baselines/fedbn
     deploy:
       resources:
         limits:

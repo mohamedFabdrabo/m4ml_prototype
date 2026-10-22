@@ -3,7 +3,7 @@ services:
   rabbitmq:
     image: rabbit_plug:management
     build:
-      context: ../dockerfiles/
+      context: ../../docker/
       dockerfile: Dockerfile_rabbit
     container_name: rabbitmq
     networks:
@@ -13,7 +13,7 @@ services:
     image: flower_fedprox:v1.0
     container_name: monitor
     build:
-      context: ../dockerfiles/
+      context: ../../docker/
       dockerfile: Dockerfile_fedprox
     networks:
     - flwr-network
@@ -39,8 +39,8 @@ services:
     - ../../flower/config.toml:/root/.flwr/config.toml
     - ../../resources/example_query.rq:/opt/query.rq
     - ../../../app/:/opt/japp
-    - ../../baselines/fedprox:/flower/baselines/fedprox
-    - ../../my_local_cifar:/data/cifar
+    - ../../../benchmarks/baselines/fedprox:/flower/baselines/fedprox
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
     deploy:
       resources:
         reservations:
@@ -61,7 +61,7 @@ services:
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
-    - ../../my_local_cifar:/data/cifar
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
     - ../../../app/:/opt/japp
     - ../../resources/test.ttl:/opt/model.ttl
     deploy:
@@ -86,7 +86,7 @@ services:
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
-    - ../../my_local_cifar:/data/cifar
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
     - ../../../app/:/opt/japp
     - ../../resources/test.ttl:/opt/model.ttl
     deploy:
@@ -111,7 +111,7 @@ services:
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
-    - ../../my_local_cifar:/data/cifar
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
     - ../../../app/:/opt/japp
     - ../../resources/test.ttl:/opt/model.ttl
     deploy:
@@ -136,7 +136,7 @@ services:
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
-    - ../../my_local_cifar:/data/cifar
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
     - ../../../app/:/opt/japp
     - ../../resources/test.ttl:/opt/model.ttl
     deploy:
@@ -161,7 +161,7 @@ services:
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
-    - ../../my_local_cifar:/data/cifar
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
     - ../../../app/:/opt/japp
     - ../../resources/test.ttl:/opt/model.ttl
     deploy:
@@ -185,7 +185,7 @@ services:
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
-    - ../../my_local_cifar:/data/cifar
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
     - ../../../app/:/opt/japp
     - ../../resources/test.ttl:/opt/model.ttl
     deploy:
@@ -209,7 +209,7 @@ services:
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
-    - ../../my_local_cifar:/data/cifar
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
     - ../../../app/:/opt/japp
     - ../../resources/test.ttl:/opt/model.ttl
     deploy:
@@ -233,7 +233,7 @@ services:
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
-    - ../../my_local_cifar:/data/cifar
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
     - ../../../app/:/opt/japp
     - ../../resources/test.ttl:/opt/model.ttl
     deploy:
@@ -257,7 +257,7 @@ services:
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
-    - ../../my_local_cifar:/data/cifar
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
     - ../../../app/:/opt/japp
     - ../../resources/test.ttl:/opt/model.ttl
     deploy:
@@ -281,7 +281,7 @@ services:
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
-    - ../../my_local_cifar:/data/cifar
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
     - ../../../app/:/opt/japp
     - ../../resources/test.ttl:/opt/model.ttl
     deploy:
@@ -306,7 +306,7 @@ services:
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
-    - ../../my_local_cifar:/data/cifar
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
     - ../../../app/:/opt/japp
     - ../../resources/test.ttl:/opt/model.ttl
     deploy:
@@ -330,7 +330,7 @@ services:
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
-    - ../../my_local_cifar:/data/cifar
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
     - ../../../app/:/opt/japp
     - ../../resources/test.ttl:/opt/model.ttl
     deploy:
@@ -354,7 +354,7 @@ services:
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
-    - ../../my_local_cifar:/data/cifar
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
     - ../../../app/:/opt/japp
     - ../../resources/test.ttl:/opt/model.ttl
     deploy:
@@ -378,7 +378,7 @@ services:
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
-    - ../../my_local_cifar:/data/cifar
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
     - ../../../app/:/opt/japp
     - ../../resources/test.ttl:/opt/model.ttl
     deploy:
@@ -402,7 +402,7 @@ services:
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
-    - ../../my_local_cifar:/data/cifar
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
     - ../../../app/:/opt/japp
     - ../../resources/test.ttl:/opt/model.ttl
     deploy:
@@ -426,7 +426,7 @@ services:
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
-    - ../../my_local_cifar:/data/cifar
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
     - ../../../app/:/opt/japp
     - ../../resources/test.ttl:/opt/model.ttl
     deploy:
@@ -450,7 +450,7 @@ services:
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
-    - ../../my_local_cifar:/data/cifar
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
     - ../../../app/:/opt/japp
     - ../../resources/test.ttl:/opt/model.ttl
     deploy:
@@ -474,7 +474,7 @@ services:
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
-    - ../../my_local_cifar:/data/cifar
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
     - ../../../app/:/opt/japp
     - ../../resources/test.ttl:/opt/model.ttl
     deploy:
@@ -498,7 +498,7 @@ services:
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
-    - ../../my_local_cifar:/data/cifar
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
     - ../../../app/:/opt/japp
     - ../../resources/test.ttl:/opt/model.ttl
     deploy:
@@ -522,7 +522,7 @@ services:
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
-    - ../../my_local_cifar:/data/cifar
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
     - ../../../app/:/opt/japp
     - ../../resources/test.ttl:/opt/model.ttl
     deploy:
@@ -546,7 +546,7 @@ services:
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
-    - ../../my_local_cifar:/data/cifar
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
     - ../../../app/:/opt/japp
     - ../../resources/test.ttl:/opt/model.ttl
     deploy:
@@ -570,7 +570,7 @@ services:
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
-    - ../../my_local_cifar:/data/cifar
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
     - ../../../app/:/opt/japp
     - ../../resources/test.ttl:/opt/model.ttl
     deploy:
@@ -594,7 +594,7 @@ services:
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
-    - ../../my_local_cifar:/data/cifar
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
     - ../../../app/:/opt/japp
     - ../../resources/test.ttl:/opt/model.ttl
     deploy:
@@ -618,7 +618,7 @@ services:
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
-    - ../../my_local_cifar:/data/cifar
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
     - ../../../app/:/opt/japp
     - ../../resources/test.ttl:/opt/model.ttl
     deploy:
@@ -642,7 +642,7 @@ services:
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
-    - ../../my_local_cifar:/data/cifar
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
     - ../../../app/:/opt/japp
     - ../../resources/test.ttl:/opt/model.ttl
     deploy:
@@ -666,7 +666,7 @@ services:
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
-    - ../../my_local_cifar:/data/cifar
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
     - ../../../app/:/opt/japp
     - ../../resources/test.ttl:/opt/model.ttl
     deploy:
@@ -690,7 +690,7 @@ services:
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
-    - ../../my_local_cifar:/data/cifar
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
     - ../../../app/:/opt/japp
     - ../../resources/test.ttl:/opt/model.ttl
     deploy:
@@ -714,7 +714,7 @@ services:
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
-    - ../../my_local_cifar:/data/cifar
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
     - ../../../app/:/opt/japp
     - ../../resources/test.ttl:/opt/model.ttl
     deploy:
@@ -738,7 +738,7 @@ services:
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
-    - ../../my_local_cifar:/data/cifar
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
     - ../../../app/:/opt/japp
     - ../../resources/test.ttl:/opt/model.ttl
     deploy:
@@ -762,7 +762,7 @@ services:
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
-    - ../../my_local_cifar:/data/cifar
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
     - ../../../app/:/opt/japp
     - ../../resources/test.ttl:/opt/model.ttl
     deploy:

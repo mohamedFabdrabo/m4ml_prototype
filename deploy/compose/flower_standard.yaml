@@ -3,14 +3,14 @@ services:
   superlink:
     image: node:v2.0
     build:
-      context: ../dockerfiles/
+      context: ../docker/
       dockerfile: Dockerfile_node_pytorch_mon
     container_name: superlink
     networks:
     - flwr-network
     volumes:
     - ../flower/config.toml:/root/.flwr/config.toml
-    - ../baselines/quickstart-docker:/quickstart-docker
+    - ../../benchmarks/baselines/quickstart-docker:/quickstart-docker
     - ../flower/cifar-10-batches-py/data/test/server:/quickstart-docker/partition_eval
     deploy:
       resources:

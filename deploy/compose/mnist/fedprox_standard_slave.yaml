@@ -7,7 +7,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../../benchmarks/datasets/my_local_mnist:/data/mnist
     deploy:
       resources:
         limits:
@@ -28,7 +28,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../../benchmarks/datasets/my_local_mnist:/data/mnist
     deploy:
       resources:
         limits:
@@ -48,7 +48,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../../benchmarks/datasets/my_local_mnist:/data/mnist
     deploy:
       resources:
         limits:
@@ -68,7 +68,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../../benchmarks/datasets/my_local_mnist:/data/mnist
     deploy:
       resources:
         limits:
@@ -88,7 +88,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_mnist:/data/mnist
+    - ../../../benchmarks/datasets/my_local_mnist:/data/mnist
     deploy:
       resources:
         limits:

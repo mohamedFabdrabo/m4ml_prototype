@@ -4,14 +4,14 @@ services:
     image: flower_fedprox:v1.0
     container_name: superlink
     build:
-      context: ../dockerfiles/
+      context: ../../docker/
       dockerfile: Dockerfile_fedprox
     networks:
     - flwr-network
     volumes:
-    - ../../baselines/fedprox:/flower/baselines/fedprox
+    - ../../../benchmarks/baselines/fedprox:/flower/baselines/fedprox
     - ../../flower/config.toml:/root/.flwr/config.toml
-    - ../../my_local_cifar:/data/cifar
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
     command: bash -c "flower-superlink --insecure & until (echo > /dev/tcp/localhost/9093);
       do sleep 1; done; flwr run . remote-deployment --stream;exit 1"
 
@@ -22,7 +22,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_cifar:/data/cifar
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
     command: flower-supernode --insecure --superlink superlink:9092 --node-config "partition-id=0"
 
   supernode-1: 
@@ -32,7 +32,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_cifar:/data/cifar
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
     command: flower-supernode --insecure --superlink superlink:9092 --node-config "partition-id=1"
   supernode-2: 
     image: flower_fedprox:v1.0
@@ -41,7 +41,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_cifar:/data/cifar
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
     command: flower-supernode --insecure --superlink superlink:9092 --node-config "partition-id=2"
   supernode-3: 
     image: flower_fedprox:v1.0
@@ -50,7 +50,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_cifar:/data/cifar
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
     command: flower-supernode --insecure --superlink superlink:9092 --node-config "partition-id=3"
   supernode-4: 
     image: flower_fedprox:v1.0
@@ -59,7 +59,7 @@ services:
     depends_on:
     - superlink
     volumes:
-    - ../../my_local_cifar:/data/cifar
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
     command: flower-supernode --insecure --superlink superlink:9092 --node-config "partition-id=4"
 networks:
   flwr-network: null
