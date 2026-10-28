@@ -34,12 +34,15 @@ services:
     - flwr-network
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
+    - FLWR_DISABLE_RUNTIME_DEPENDENCY_INSTALLATION=1
+    - M4ML_LOG_DIR=/var/log/m4ml
     volumes:
     - ../flower/config.toml:/root/.flwr/config.toml
     - ../../benchmarks/baselines/quickstart-docker:/quickstart-docker
     - ../flower/cifar-10-batches-py/data/test/partition_9:/quickstart-docker/partition_eval
     - ../resources/example_query.rq:/opt/query.rq
     - ../../app/build/install/app:/opt/japp
+    - ./logs:/var/log/m4ml
     deploy:
       resources:
         reservations:
@@ -50,7 +53,7 @@ services:
             - gpu
     working_dir: /quickstart-docker
     command: bash -c "/opt/japp/bin/app server --rbmq-host=rabbitmq --query-path=/opt/query.rq
-      --cmd=\"flower-superlink --insecure\""
+      --cmd=\"flower-superlink --insecure --host 0.0.0.0 --port 9093\""
   super_node_0:
     image: node:v2.0
     networks:
@@ -68,7 +71,7 @@ services:
       resources:
         limits:
           cpus: '1.5'
-          memory: 1.5G
+          memory: 2G
         reservations:
           devices:
           - driver: nvidia
@@ -94,7 +97,7 @@ services:
       resources:
         limits:
           cpus: '1.5'
-          memory: 1.5G
+          memory: 2G
         reservations:
           devices:
           - driver: nvidia
@@ -120,7 +123,7 @@ services:
       resources:
         limits:
           cpus: '1.5'
-          memory: 1.5G
+          memory: 2G
         reservations:
           devices:
           - driver: nvidia
@@ -146,7 +149,7 @@ services:
       resources:
         limits:
           cpus: '1.5'
-          memory: 1.5G
+          memory: 2G
         reservations:
           devices:
           - driver: nvidia
@@ -172,7 +175,7 @@ services:
       resources:
         limits:
           cpus: '1.5'
-          memory: 1.5G
+          memory: 2G
         reservations:
           devices:
           - driver: nvidia
@@ -198,7 +201,7 @@ services:
       resources:
         limits:
           cpus: '1.5'
-          memory: 1.5G
+          memory: 2G
         reservations:
           devices:
           - driver: nvidia
@@ -224,7 +227,7 @@ services:
       resources:
         limits:
           cpus: '1.5'
-          memory: 1.5G
+          memory: 2G
         reservations:
           devices:
           - driver: nvidia
@@ -250,7 +253,7 @@ services:
       resources:
         limits:
           cpus: '1.5'
-          memory: 1.5G
+          memory: 2G
         reservations:
           devices:
           - driver: nvidia
@@ -276,7 +279,7 @@ services:
       resources:
         limits:
           cpus: '1.5'
-          memory: 1.5G
+          memory: 2G
         reservations:
           devices:
           - driver: nvidia
@@ -302,7 +305,7 @@ services:
       resources:
         limits:
           cpus: '1.5'
-          memory: 1.5G
+          memory: 2G
         reservations:
           devices:
           - driver: nvidia

@@ -251,13 +251,18 @@ def generate_m4ml_compose(partition_counts:int,superlink_address: str,output_pat
             'container_name': 'superlink',
             'depends_on': ['rabbitmq'],
             'networks': ['flwr-network'],
-            'environment': ['JAVA_TOOL_OPTIONS=-Xmx512m'],
+            'environment': [
+                'JAVA_TOOL_OPTIONS=-Xmx512m',
+                'FLWR_DISABLE_RUNTIME_DEPENDENCY_INSTALLATION=1',
+                'M4ML_LOG_DIR=/var/log/m4ml'
+            ],
             'volumes': [
                 '../flower/config.toml:/root/.flwr/config.toml',
                 '../../benchmarks/baselines/quickstart-docker:/quickstart-docker',
                 f'../flower/cifar-10-batches-py/data/test/partition_{min(9, partition_counts - 1)}:/quickstart-docker/partition_eval',
                 '../resources/example_query.rq:/opt/query.rq',
-                '../../app/build/install/app:/opt/japp'
+                '../../app/build/install/app:/opt/japp',
+                './logs:/var/log/m4ml'
             ],
             'deploy': {
                 'resources': {
@@ -271,7 +276,7 @@ def generate_m4ml_compose(partition_counts:int,superlink_address: str,output_pat
                 }
             },
             'working_dir': '/quickstart-docker',
-            'command': 'bash -c "/opt/japp/bin/app server --rbmq-host=rabbitmq --query-path=/opt/query.rq --cmd=\\\"flower-superlink --insecure\\\""'
+            'command': 'bash -c "/opt/japp/bin/app server --rbmq-host=rabbitmq --query-path=/opt/query.rq --cmd=\\\"flower-superlink --insecure --host 0.0.0.0 --port 9093\\\""'
         }
 
     for i in range(0, partition_counts):
@@ -291,7 +296,7 @@ def generate_m4ml_compose(partition_counts:int,superlink_address: str,output_pat
                 'resources': {
                     'limits': {
                         'cpus': '1.5',
-                        'memory': '1.5G'
+                        'memory': '2G'
                     },
                     'reservations': {
                         'devices': [{
@@ -319,9 +324,22 @@ def get_partition_ids(data_base_path: str, split: str):
                 partition_ids.append(int(name[len(prefix):]))
     return sorted(partition_ids)
 
-def generate_flower_compose(partition_counts:int,data_base_path: str,superlink_address: str):
+def generate_flower_compose(
+    partition_counts: int,
+    data_base_path: str,
+    superlink_address: str,
+    output_path: str,
+):
+    compose_dir = os.path.dirname(os.path.abspath(output_path))
+    deploy_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    repo_dir = os.path.dirname(deploy_dir)
+    data_dir = os.path.abspath(os.path.join(data_base_path, "data"))
+
+    def compose_path(path: str) -> str:
+        return os.path.relpath(path, compose_dir).replace(os.sep, "/")
+
     compose = {
-        'name': 'flower_standard',
+        'name': 'flower_baseline',
         'services': {},
         'networks': {
             'flwr-network': None
@@ -331,13 +349,14 @@ def generate_flower_compose(partition_counts:int,data_base_path: str,superlink_a
         compose['services']['superlink'] = {
             'image': IMAGE_VERSION,
             'container_name': 'superlink',
-            'ports': ['9092:9092'],
             'networks': ['flwr-network'],
-
+            'environment': [
+                'FLWR_DISABLE_RUNTIME_DEPENDENCY_INSTALLATION=1'
+            ],
             'volumes': [
-                './flower/config.toml:/root/.flwr/config.toml',
-                './flower/quickstart-docker:/quickstart-docker',
-                f'{data_base_path}/data/test/server:/quickstart-docker/partition_eval'
+                f'{compose_path(os.path.join(deploy_dir, "flower", "config.toml"))}:/root/.flwr/config.toml',
+                f'{compose_path(os.path.join(repo_dir, "benchmarks", "baselines", "quickstart-docker"))}:/quickstart-docker',
+                f'{compose_path(os.path.join(data_dir, "test", "server")) if os.path.isdir(os.path.join(data_dir, "test", "server")) else compose_path(os.path.join(data_dir, "test", f"partition_{min(9, partition_counts - 1)}"))}:/quickstart-docker/partition_eval'
             ],
             'deploy': {
                 'resources': {
@@ -351,7 +370,49 @@ def generate_flower_compose(partition_counts:int,data_base_path: str,superlink_a
                 }
             },
             'working_dir': '/quickstart-docker',
-            'command': 'bash -c "flower-superlink --insecure & until (echo > /dev/tcp/localhost/9093); do sleep 1; done; flwr run . remote-deployment --stream"'
+            'healthcheck': {
+                'test': [
+                    'CMD',
+                    'python',
+                    '-c',
+                    "import socket; socket.create_connection(('127.0.0.1', 9093), 2).close()"
+                ],
+                'interval': '5s',
+                'timeout': '3s',
+                'retries': 20,
+                'start_period': '10s'
+            },
+            'command': [
+                'bash',
+                '-lc',
+                """set -e
+flower-superlink --insecure --host 0.0.0.0 --port 9093 &
+superlink_pid=$!
+cleanup() {
+  kill "$$superlink_pid" 2>/dev/null || true
+  wait "$$superlink_pid" 2>/dev/null || true
+}
+trap cleanup EXIT
+until python -c "import socket; socket.create_connection(('127.0.0.1', 9093), 2).close()" 2>/dev/null; do
+  if ! kill -0 "$$superlink_pid" 2>/dev/null; then
+    wait "$$superlink_pid"
+    exit 1
+  fi
+  sleep 1
+done
+set +e
+flwr run . remote-deployment --stream
+run_exit_code=$?
+set -e
+if [ "$$run_exit_code" -eq 0 ]; then
+  echo "[Flower baseline] flwr run CLI exited 0; this does not confirm all rounds completed."
+else
+  echo "[Flower baseline] flwr run CLI exited with code $$run_exit_code." >&2
+fi
+echo "[Flower baseline] Keeping SuperLink alive; start another run with docker exec."
+wait "$$superlink_pid"
+"""
+            ]
         }
 
     for i in range(0, partition_counts):
@@ -360,14 +421,14 @@ def generate_flower_compose(partition_counts:int,data_base_path: str,superlink_a
             'image': IMAGE_VERSION,
             'networks': ['flwr-network'],
             'volumes': [
-                f'{data_base_path}/data/train/partition_{i}:/partition_train',
-                f'{data_base_path}/data/test/partition_{i}:/partition_eval'
+                f'{compose_path(os.path.join(data_dir, "train", f"partition_{i}"))}:/partition_train',
+                f'{compose_path(os.path.join(data_dir, "test", f"partition_{i}"))}:/partition_eval'
             ],
             'deploy': {
                 'resources': {
                     'limits': {
                         'cpus': '1.5',
-                        'memory': '1.5G'
+                        'memory': '2G'
                     },
                     'reservations': {
                         'devices': [{
@@ -380,8 +441,14 @@ def generate_flower_compose(partition_counts:int,data_base_path: str,superlink_a
             },
             'command': f'flower-supernode --insecure --superlink {superlink_address}:9092'
         }
+        if superlink_address == "superlink":
+            compose['services'][node_name]['depends_on'] = {
+                'superlink': {
+                    'condition': 'service_healthy'
+                }
+            }
 
-    with open('flower_standard.yaml', 'w') as f:
+    with open(output_path, 'w', encoding='utf-8') as f:
         yaml.dump(compose, f, sort_keys=False, default_flow_style=False)
 
 def comma_separated_ints(value):
@@ -396,8 +463,8 @@ def main():
     parser.add_argument("--partition", action="store_true", help="Run the data partitioning logic")
     parser.add_argument("--splits", action="store_true", help="Run the data partitioning logic")
     parser.add_argument("--labels", type=comma_separated_ints,help="e.g., 1,2,3")
-    parser.add_argument("--flower", action="store_true", help="Generate the Docker Compose file")
-    parser.add_argument("--m4ml", action="store_true", help="Run the data partitioning logic")
+    parser.add_argument("--flower", action="store_true", help="Generate the Flower baseline Compose file")
+    parser.add_argument("--m4ml", action="store_true", help="Generate the M4ML Compose file")
 
     parser.add_argument("--file_path", type=str)
     parser.add_argument("--dest_path", type=str)
@@ -411,6 +478,7 @@ def main():
     parser.add_argument("--alpha_even", type=float )
     parser.add_argument("--alpha_uneven", type=float )
     parser.add_argument("--compose_output", type=str)
+    parser.add_argument("--flower_output", type=str)
 
     args = parser.parse_args()
 
@@ -439,8 +507,15 @@ def main():
             )
 
         if args.flower:
-            generate_flower_compose(nodes,args.dest_path,args.superlink)
-        elif args.m4ml:
+            if args.dest_path is None or args.superlink is None:
+                raise ValueError("--flower requires --dest_path and --superlink")
+            train_ids = get_partition_ids(args.dest_path, "train")
+            test_ids = get_partition_ids(args.dest_path, "test")
+            if not train_ids or train_ids != test_ids or train_ids != list(range(len(train_ids))):
+                raise ValueError("Train and test partitions must have matching, contiguous partition IDs starting at 0")
+            output_path = args.flower_output or os.path.join(os.path.dirname(__file__), "..", "compose", "flower_standard.generated.yaml")
+            generate_flower_compose(len(train_ids),args.dest_path,args.superlink,output_path)
+        if args.m4ml:
             train_ids = get_partition_ids(args.dest_path, "train")
             test_ids = get_partition_ids(args.dest_path, "test")
             if not train_ids or train_ids != test_ids or train_ids != list(range(len(train_ids))):

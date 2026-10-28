@@ -150,7 +150,9 @@ public abstract class AbstractComponent implements Runnable, AutoCloseable {
 
       future.whenComplete((result,ex) -> {
           if (ex != null) {
-            log.error(ex.getCause().getMessage());
+            log.error("Attached process bundle terminated exceptionally", ex);
+          } else {
+            log.info("Attached process bundle completed");
           }
           processBundle.compareAndSet(newBundle,null);
           bundleFuture.compareAndSet(future, null);

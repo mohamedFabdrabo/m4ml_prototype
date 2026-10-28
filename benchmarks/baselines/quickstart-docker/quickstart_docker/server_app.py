@@ -27,7 +27,7 @@ def main(grid: Grid, context: Context) -> None:
     arrays = ArrayRecord(global_model.state_dict())
 
     # Initialize FedAvg strategy
-    strategy = FedAvg(fraction_train=fraction_train)
+    strategy = FedAvg(fraction_train=fraction_train, min_train_nodes=1)
 
     # Start strategy, run FedAvg for `num_rounds`
     result = strategy.start(

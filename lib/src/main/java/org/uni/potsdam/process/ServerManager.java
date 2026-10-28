@@ -3,9 +3,11 @@ package org.uni.potsdam.process;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import org.apache.jena.query.Query;
 import org.apache.jena.query.QueryFactory;
@@ -98,6 +100,8 @@ public class ServerManager extends AbstractProcessManager{
   public class ServerProcessBundle extends ProcessBundle {
     FleetMethodHub gRPCClient;
     Server server;
+    private Process runProcess;
+    private CompletableFuture<Void> runLoggingFuture;
 
     /**
      * Creates a server process bundle.
@@ -119,38 +123,42 @@ public class ServerManager extends AbstractProcessManager{
       waitForPort(flowerHostname,gRPCPort,30);
       CompletableFuture<Void> gRPCClientRun = CompletableFuture.runAsync(gRPCClient);
       runCommand.redirectErrorStream(true);
-      var runProcess = runCommand.start();
-      CompletableFuture<Void> runFuture = runProcess.onExit()
-      .thenApply(p -> {
-        if(p.exitValue() == 0) {
-          log.info("Flower Run was Successful");
-          server.close();
-        } else {
-          log.error("Flower Run Failed : "+p.exitValue());
-          close();
-        }
-        return null;
-      });
+      runProcess = runCommand.start();
+      log.info("Started Flower run CLI (pid={})", runProcess.pid());
+      logFlowerOutput("[M4ML] Flower run CLI started (pid=" + runProcess.pid() + ")");
 
-      CompletableFuture<Void> loggingFuture = CompletableFuture.runAsync(() -> {
+      runLoggingFuture = CompletableFuture.runAsync(() -> {
         try (BufferedReader reader = new BufferedReader(
-          new InputStreamReader(runProcess.getInputStream()))) {
+          new InputStreamReader(runProcess.getInputStream(), StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
-              log.info(line);
+              logFlowerOutput(line);
             }
         } catch (IOException e) {
-          log.info("Flower logging stream closed");
+          log.error("Failed while reading Flower run output", e);
         }
       });
 
-      gRPCClientRun.handle((result,ex) -> {
-        loggingFuture.cancel(true);
+      CompletableFuture<Void> runFuture = runProcess.onExit()
+      .thenCompose(process -> runLoggingFuture.thenRun(() -> {
+        int exitCode = process.exitValue();
+        String exitMessage = "[M4ML] Flower run CLI exited with code " + exitCode
+            + "; CLI exit status alone does not confirm all configured rounds completed.";
+        logFlowerOutput(exitMessage);
+        if (exitCode == 0) {
+          log.info("Flower run CLI exited with code 0; this does not confirm all rounds completed");
+          server.close();
+        } else {
+          log.error("Flower run CLI exited with code {}", exitCode);
+          close();
+        }
+      }));
+
+      gRPCClientRun.whenComplete((result,ex) -> {
         runFuture.cancel(true);
         if (ex != null) {
-          throw new CompletionException(ex);
+          log.error("Flower Fleet gRPC client terminated exceptionally", ex);
         }
-        return result;
       });
 
       return CompletableFuture.anyOf(procFuture,componentThread,gRPCClientRun);
@@ -159,8 +167,53 @@ public class ServerManager extends AbstractProcessManager{
     /** Stops the external processes and closes the gRPC client. */
     @Override
     public void close() {
+      stopRunProcess();
+      awaitRunOutput();
       super.close();
       gRPCClient.close();
+    }
+
+    private void stopRunProcess() {
+      Process process = runProcess;
+      if (process == null || !process.isAlive()) {
+        return;
+      }
+
+      log.info("Requesting graceful stop of Flower run CLI (pid={})", process.pid());
+      process.destroy();
+      try {
+        if (!process.waitFor(5, TimeUnit.SECONDS)) {
+          log.warn("Flower run CLI did not stop within 5 seconds; forcing termination (pid={})",
+              process.pid());
+          process.destroyForcibly();
+          if (!process.waitFor(5, TimeUnit.SECONDS)) {
+            log.error("Flower run CLI remains alive after forced termination (pid={})",
+                process.pid());
+          }
+        }
+      } catch (InterruptedException e) {
+        process.destroyForcibly();
+        Thread.currentThread().interrupt();
+        log.warn("Interrupted while stopping Flower run CLI (pid={})", process.pid(), e);
+      }
+    }
+
+    private void awaitRunOutput() {
+      CompletableFuture<Void> loggingFuture = runLoggingFuture;
+      if (loggingFuture == null) {
+        return;
+      }
+
+      try {
+        loggingFuture.get(5, TimeUnit.SECONDS);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        log.warn("Interrupted while waiting for Flower run output logging to finish", e);
+      } catch (ExecutionException e) {
+        log.error("Flower run output logging terminated exceptionally", e.getCause());
+      } catch (TimeoutException e) {
+        log.warn("Timed out waiting for Flower run output logging to finish", e);
+      }
     }
   }
 }

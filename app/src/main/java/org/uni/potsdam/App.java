@@ -40,7 +40,7 @@ public class App implements Runnable {
    * Splits a command string into arguments while preserving quoted arguments.
    *
    * @param command command line to tokenize; {@code null} or empty input returns {@code null}
-   * @return a process builder that inherits the current process I/O, or {@code null}
+   * @return a process builder whose output can be captured by its process bundle, or {@code null}
    */
   public static ProcessBuilder createProcess(String command) {
     if(command != null && !command.isEmpty()){
@@ -51,7 +51,7 @@ public class App implements Runnable {
         else if (m.group(2) != null) list.add(m.group(2));
         else if (m.group(3) != null) list.add(m.group(3));
       }
-      return new ProcessBuilder(list).inheritIO();
+      return new ProcessBuilder(list);
     } else {
       return null;
     }
@@ -103,7 +103,10 @@ public class App implements Runnable {
       log.info("Starting Server");
       ProcessBuilder pb = App.createProcess(rawCommand);
       var server = new ServerManager(conn.hostRBMQ,conn.portRBMQ, pathToQuery,pb);
-      Runtime.getRuntime().addShutdownHook( new Thread(()-> server.stop()));
+      Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+        log.info("JVM shutdown hook invoked for server; stopping process manager");
+        server.stop();
+      }, "server-shutdown"));
       server.run();
       log.info("Closing Server");
     }
@@ -134,7 +137,10 @@ public class App implements Runnable {
       log.info("Starting Client");
       ProcessBuilder pb = App.createProcess(rawCommand);
       var client = new ClientManager(conn.hostRBMQ,conn.portRBMQ, maxTTL, pathToModel.getAbsolutePath(),pb);
-      Runtime.getRuntime().addShutdownHook( new Thread(()-> client.stop()));
+      Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+        log.info("JVM shutdown hook invoked for client; stopping process manager");
+        client.stop();
+      }, "client-shutdown"));
       client.run();
       log.info("Closing Client");
     }
@@ -154,7 +160,10 @@ public class App implements Runnable {
     public void run() {
       log.info("Starting Monitor");
       var monitor = new MonitorManager(conn.hostRBMQ,conn.portRBMQ, synonymStrictness, maxSynonyms, maxTTL);
-      Runtime.getRuntime().addShutdownHook( new Thread(()-> monitor.stop()));
+      Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+        log.info("JVM shutdown hook invoked for monitor; stopping process manager");
+        monitor.stop();
+      }, "monitor-shutdown"));
       monitor.run();
       log.info("Closing Monitor");
     }

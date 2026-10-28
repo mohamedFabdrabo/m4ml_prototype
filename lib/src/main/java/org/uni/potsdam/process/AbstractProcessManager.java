@@ -56,11 +56,10 @@ public abstract class AbstractProcessManager implements Runnable {
       } catch (InterruptedException e) {
         Thread.currentThread().interrupt();
       } catch(CompletionException ce) {
-        log.info("Finishing execution");
+        log.info("Finishing process manager because its component execution completed", ce);
         return;
       } catch (Exception e) {
-        log.error("Component interrupted due to critical error : "+e.getMessage());
-        e.printStackTrace();
+        log.error("Component interrupted due to a critical error", e);
         try {
           Thread.sleep(5000); 
         } catch (InterruptedException ie) {
@@ -95,10 +94,12 @@ public abstract class AbstractProcessManager implements Runnable {
 
   /** Stops the manager and closes its active component. */
   public void stop() {
-    log.debug("Stopping");
+    AbstractComponent component = activeComponent;
+    log.info("Process manager stop requested (component_status={})",
+        component == null ? "none" : component.getStatus());
     this.running = false;
-    if (activeComponent != null) {
-      activeComponent.close();
+    if (component != null) {
+      component.close();
     }
   }
 

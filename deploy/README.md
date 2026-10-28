@@ -24,10 +24,56 @@ Files directly in this directory:
 | `fedbn_standard.yaml` | FedBN Flower deployment with its standard server/client setup. |
 | `fedrep_standard.yaml` | Standard Flower deployment for the FedRep baseline. |
 | `flower_standard.yaml` | Standard Flower deployment, without the M4ML-generated node topology. |
+| `flower_standard.generated.yaml` | Generated Flower-only CIFAR deployment with a SuperLink and one SuperNode per existing data partition. |
 | `moon_standard.yaml` | Compose definition for the MOON experiment, including its server and replicated client service. |
 | `node_standard.yaml` | Standard M4ML node deployment definition. |
 | `node_test.yaml` | Test-oriented node deployment definition. |
 | `node_standard.generated.yaml` | Generated M4ML Compose file. `deploy/part.sh` invokes `deploy/flower/partition.py` to write it from the existing partition count; it is generated output, not a hand-maintained template. |
+
+The M4ML SuperLink services in `node_standard.yaml` and
+`node_standard.generated.yaml` persist Flower logs under
+`deploy/compose/logs/`. `training.log` contains run lifecycle events, rounds,
+and metrics; `flower-runtime.log` retains the full Flower subprocess output.
+Both files append across runs and are excluded from Git. To follow the concise
+training log from PowerShell, run
+`Get-Content .\deploy\compose\logs\training.log -Tail 60 -Wait`.
+
+Generate the Flower-only comparison deployment from the same partitions with:
+
+```powershell
+python .\deploy\flower\partition.py --dest_path .\deploy\flower\cifar-10-batches-py --superlink superlink --flower
+docker compose -f .\deploy\compose\flower_standard.generated.yaml config --quiet
+docker compose -f .\deploy\compose\node_standard.generated.yaml build monitor
+docker compose -f .\deploy\compose\flower_standard.generated.yaml up -d
+docker compose -f .\deploy\compose\flower_standard.generated.yaml logs -f superlink
+```
+
+This writes `flower_standard.generated.yaml` without the M4ML Java,
+RabbitMQ, or monitor services. It starts Flower's SuperLink and creates one
+Flower SuperNode service for each matching train/test partition pair. The
+SuperNodes wait for the SuperLink health check before starting. The client
+image requires NVIDIA GPU support because the quickstart-docker training
+handler exits when CUDA is unavailable. The Flower-only Compose file reuses
+the `node:v2.0` image instead of rebuilding it for each service. Build that
+shared image once with the `node_standard.generated.yaml` monitor build command
+above if it is not already available locally; this installs the Python, Java,
+and CUDA-enabled PyTorch dependencies. When the initial `flwr run --stream`
+command exits, the container logs its exit code and keeps SuperLink alive.
+Start a new Flower run against the still-running server with:
+
+```powershell
+docker exec -it superlink flwr run . remote-deployment --stream
+```
+
+This starts a new run; it does not resume an interrupted run. A CLI exit code
+of 0 alone also does not guarantee that all configured rounds completed.
+
+These M4ML SuperLink services also set
+`FLWR_DISABLE_RUNTIME_DEPENDENCY_INSTALLATION=1`. The Flower app's pinned
+dependencies are preinstalled in the `node:v2.0` image so each run does not
+spend its task lifetime creating a fresh environment with `uv sync`. Rebuild
+the shared image and recreate the services after changing these dependencies:
+`docker compose -f deploy\compose\node_standard.generated.yaml up -d --build --force-recreate`.
 
 #### `deploy/compose/cifar/`
 
