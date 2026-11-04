@@ -19,22 +19,34 @@ import org.apache.jena.query.DatasetFactory;
 import org.apache.jena.query.Query;
 import org.apache.jena.query.QueryFactory;
 
+/** Monitor component that stores client metadata and distributes matching queries. */
 public class Monitor extends RDFProcessor {
 
+  /** Dataset containing the metadata graphs advertised by connected clients. */
   public Dataset clientsResourcesGraph;
   // public SynonymManager synonymManager;
 
+  /**
+   * Creates a monitor for the broker and query-matching configuration.
+   * @param hostRBMQ RabbitMQ broker hostname
+   * @param portRBMQ RabbitMQ broker port
+   * @param synonymStrictness minimum synonym similarity threshold
+   * @param minSynonyms maximum number of candidate synonyms
+   * @param maxTTL maximum lifetime of registered queries
+   */
   public Monitor(String hostRBMQ,int portRBMQ,double synonymStrictness,int minSynonyms,Duration maxTTL) {
     super(hostRBMQ,portRBMQ,maxTTL);
     clientsResourcesGraph = DatasetFactory.create();
     // synonymManager = new SynonymManager(synonymStrictness, minSynonyms);
   }
 
+  /** Creates the monitor's RabbitMQ connector. */
   @Override
   public Connector getConnector() throws IOException {
     return new MonitorConnector(hostRBMQ,portRBMQ,messageQueue);
   }
 
+  /** Stores client metadata and evaluates queries received through the broker. */
   @Override
   protected void processMessage(Message message,Connector connector) {
 
@@ -99,6 +111,7 @@ public class Monitor extends RDFProcessor {
     }
   }
 
+  /** Returns {@link ComponentStatus#CLOSED} when stopped, otherwise {@link ComponentStatus#WORKING}. */
   @Override
   public ComponentStatus getStatus() {
     if (currentExecution == null || currentExecution.isDone()) {

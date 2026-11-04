@@ -28,8 +28,10 @@ import io.grpc.ManagedChannelBuilder;
 import io.grpc.Metadata;
 import io.grpc.stub.MetadataUtils;
 
+/** Bridges broker messages to the Flower Fleet gRPC client API. */
 public class FleetMethodHub implements Runnable,Closeable {
 
+  /** Logger shared by Fleet RPC forwarding operations. */
   public static final Logger log = LoggerFactory.getLogger(FleetMethodHub.class);
   
   Map<Category,FleetGrpc.FleetStub> methodStubs;
@@ -38,6 +40,13 @@ public class FleetMethodHub implements Runnable,Closeable {
   Authentification authenticator;
   private final Set<ManagedChannel> channels = new HashSet<>();
 
+  /**
+   * Creates a hub with explicit message queues.
+   * @param hostname Flower server hostname
+   * @param flwrServerPort Flower Fleet gRPC port
+   * @param forwardQueue queue receiving Flower RPC responses
+   * @param messageQueue queue containing broker requests to forward
+   */
   public FleetMethodHub(String hostname, int flwrServerPort, 
       ArrayBlockingQueue<Message> forwardQueue,
       ArrayBlockingQueue<Message> messageQueue) {
@@ -70,10 +79,12 @@ public class FleetMethodHub implements Runnable,Closeable {
     }
   }
 
+  /** Creates a hub using the queues owned by a server component. */
   public FleetMethodHub(String hostname, int flwrServerPort, Server component) {
     this(hostname,flwrServerPort, component.messageQueue,component.forwardQueue);
   }
 
+  /** Processes queued broker messages until interrupted. */
   @Override
   public void run() {
     while(!Thread.currentThread().isInterrupted()) {
@@ -86,6 +97,7 @@ public class FleetMethodHub implements Runnable,Closeable {
     }
   }
 
+  /** Dispatches one broker message to the corresponding Flower Fleet RPC. */
   public void processMessage(Message message) {
     try {
       authenticator.prepareAuthentification(message);
@@ -194,6 +206,7 @@ public class FleetMethodHub implements Runnable,Closeable {
     }
   }
 
+  /** Shuts down all gRPC channels owned by this hub. */
   @Override
   public void close() {
     for (ManagedChannel channel : channels) {

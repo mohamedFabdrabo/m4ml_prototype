@@ -1,6 +1,5 @@
 # Ignore Gradle project-specific cache directory
 .gradle
-gradle
 *.bat
 gradlew
 *.swp
@@ -16,9 +15,14 @@ deployment/env/
 
 m4ml_test/.git
 m4ml_test/.gitignore
+benchmarks/baselines/quickstart-docker/
 
 # Ignore Gradle build output directory
 build
+/deploy/compose/logs/
 
 # Ignore Kotlin plugin data
 .kotlin
+
+.vscode
+NOTES.md

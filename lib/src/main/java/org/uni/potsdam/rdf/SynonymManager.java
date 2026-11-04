@@ -20,16 +20,25 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+/** Groups similar terms using embeddings and retrieves related synonyms. */
 public class SynonymManager {
 
+  /** Logger shared by synonym operations. */
   public static final Logger log = LoggerFactory.getLogger(SynonymManager.class);
 
   int nOfSynonyms;
   private final EmbeddingModel model = new AllMiniLmL6V2QuantizedEmbeddingModel();
   private final EmbeddingStore<TextSegment> store = new InMemoryEmbeddingStore<>();
   private double strictness;
+  /** Change counters used to detect when synonym bindings need refreshing. */
   public HashMap<String,Integer> rootChangeMap = new HashMap<>();
 
+  /**
+   * Creates a synonym manager with a similarity threshold and result limit.
+   * @param strictness minimum embedding similarity in the inclusive range [0, 1]
+   * @param nOfSynonyms maximum number of synonyms returned for a term
+   * @throws IllegalArgumentException if {@code strictness} is outside [0, 1]
+   */
   public SynonymManager(double strictness,int nOfSynonyms) {
     if(strictness < 0 || strictness > 1) {
       throw new IllegalArgumentException("strictness out of range [0,1]");
@@ -40,6 +49,11 @@ public class SynonymManager {
   }
 
   // Adjust strictness threshold for testing - very strict from 0.85 onwards
+  /**
+   * Adds a term to the embedding store or associates it with a sufficiently similar root.
+   * @param input term to process
+   * @return the root term representing this term's synonym group
+   */
   public String processIncomingString(String input) {
     String normalizedInput = input.trim().toLowerCase();
     Embedding inputEmbedding = model.embed(normalizedInput).content();
@@ -74,6 +88,11 @@ public class SynonymManager {
   }
 
   // Fetch list of n synonyms to embed into RDF query
+  /**
+   * Finds stored terms associated with a synonym root.
+   * @param rootName root term to search
+   * @return up to the configured number of matching terms
+   */
   public List<String> getSynonymsForTerm(String rootName) {
 
       Filter rootFilter = new IsEqualTo("root", rootName);
@@ -90,6 +109,11 @@ public class SynonymManager {
         .toList();
   }
 
+  /**
+   * Builds a SPARQL {@code VALUES} block pairing input attributes with their synonyms.
+   * @param attributes terms whose synonym pairs should be generated
+   * @return SPARQL fragment defining {@code rawName} and {@code canonicalName} pairs
+   */
   public String generateSynonymQuery(List<String> attributes) {
     StringWriter out = new StringWriter();
     PrintWriter writer = new PrintWriter(out);

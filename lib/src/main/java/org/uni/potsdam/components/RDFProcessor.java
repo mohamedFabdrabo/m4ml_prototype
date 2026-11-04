@@ -27,8 +27,10 @@ import org.apache.jena.query.QueryExecutionFactory;
 import org.apache.jena.query.QueryFactory;
 import org.apache.jena.query.ResultSet;
 
+/** Base component for processing RDF models and queued SPARQL queries. */
 public abstract class RDFProcessor extends AbstractComponent {
 
+  /** Schema.org namespace used in generated dataset metadata queries. */
   public static String SC = "https://schema.org/";
   private static int MESSAGE_CAPACITY = 10;
   private static String attributeQuery = """
@@ -42,9 +44,13 @@ public abstract class RDFProcessor extends AbstractComponent {
     }
     """;
 
+  /** Query and metadata tracked while matching a query against RDF models. */
   public class QueryInfo{
+    /** Parsed SPARQL query. */
     public Query query;
+    /** Identifier used to correlate this query across components. */
     public String id;
+    /** Time at which the query was registered. */
     public Instant creationTime;
     public HashMap<String,Integer> rootHashCodeMap = new HashMap<>();
     QueryInfo(Query query,String id,Instant creationTime) {
@@ -54,15 +60,29 @@ public abstract class RDFProcessor extends AbstractComponent {
     }
   }
 
+  /** Bounded queue of queries awaiting processing. */
   public BlockingQueue<QueryInfo> queryQueue;
+  /** Maximum lifetime permitted for a query. */
   public Duration maxTTL;
 
+  /**
+   * Creates an RDF processor for the given broker and query lifetime.
+   * @param hostRBMQ RabbitMQ broker hostname
+   * @param portRBMQ RabbitMQ broker port
+   * @param maxTTL maximum lifetime of queries
+   */
   public RDFProcessor(String hostRBMQ,int portRBMQ,Duration maxTTL) {
     super(hostRBMQ,portRBMQ);
     queryQueue = new ArrayBlockingQueue<>(MESSAGE_CAPACITY);
     this.maxTTL = maxTTL;
   }
 
+  /**
+   * Executes a SELECT query and collects each result's {@code val} binding.
+   * @param info query information containing the SPARQL query
+   * @param model RDF model to query
+   * @return identifiers returned by the query
+   */
   public Queue<String> applyQuery(QueryInfo info,Model model) {
     Queue<String> result = new ArrayDeque<>();
     try(QueryExecution qexec = QueryExecutionFactory.create(info.query,model)) {
@@ -76,6 +96,7 @@ public abstract class RDFProcessor extends AbstractComponent {
     return result;
   }
 
+  /** Adds synonym bindings to inline SPARQL data elements when synonym roots change. */
   public void embedSynonyms(QueryInfo info,SynonymManager synonymManager) {
 
     ElementWalker.walk(info.query.getQueryPattern(), new ElementVisitorBase() {
@@ -109,6 +130,11 @@ public abstract class RDFProcessor extends AbstractComponent {
     });
   }
 
+  /**
+   * Extracts Schema.org field names from a Croissant dataset model.
+   * @param model RDF model to inspect
+   * @return distinct field names found in the model
+   */
   public Set<String> extractAttributes(Model model) {
     Set<String> attributesList = new HashSet<>();
     Query query = QueryFactory.create(attributeQuery);

@@ -19,24 +19,37 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 
+/** Base lifecycle and message-processing behavior for M4ML components. */
 public abstract class AbstractComponent implements Runnable, AutoCloseable {
 
+  /** Logger shared by component implementations. */
   public static final Logger log = LoggerFactory.getLogger(AbstractComponent.class);
 
+  /** Current lifecycle state of a component. */
   public enum ComponentStatus {
+    /** No message-processing execution is active. */
     CLOSED,    
+    /** The component is running without an attached process bundle. */
     IDLE,       
+    /** The component is running an attached process bundle. */
     WORKING
   }
 
   private final ExecutorService executor = Executors.newSingleThreadExecutor();
+  /** Currently attached process bundle, if any. */
   protected final AtomicReference<ProcessBundle> processBundle = new AtomicReference<>(null);
+  /** Completion handle for the attached process bundle, if any. */
   protected final AtomicReference<CompletableFuture<?>> bundleFuture = new AtomicReference<>(null);
+  /** Completion handle for this component's message-processing loop. */
   protected CompletableFuture<Void> currentExecution;
 
+  /** RabbitMQ broker hostname. */
   public String hostRBMQ;
+  /** RabbitMQ broker port. */
   public int portRBMQ;
+  /** Bounded queue of messages received by this component. */
   public ArrayBlockingQueue<Message> messageQueue;
+  /** Capacity limit used for message and processed-identifier caches. */
   protected final int MAX_CACHE_SIZE = 1000;
   private final Set<String> processedIds = Collections.newSetFromMap(
     new LinkedHashMap<String, Boolean>(MAX_CACHE_SIZE, 0.75f, true) {
@@ -47,6 +60,11 @@ public abstract class AbstractComponent implements Runnable, AutoCloseable {
     }
   );
 
+  /**
+   * Creates a component connected to the specified RabbitMQ broker.
+   * @param hostRBMQ broker hostname
+   * @param portRBMQ broker port
+   */
   public AbstractComponent(String hostRBMQ,int portRBMQ) {
     this.hostRBMQ = hostRBMQ;
     this.portRBMQ = portRBMQ;
@@ -79,10 +97,25 @@ public abstract class AbstractComponent implements Runnable, AutoCloseable {
     return processedIds.add(message.id+message.correlationId);
   }
 
+  /**
+   * Creates the broker connector used by this component.
+   * @return configured message-broker connector
+   * @throws IOException if connector initialization fails
+   */
   protected abstract Connector getConnector() throws IOException;
 
+  /**
+   * Processes a newly received message.
+   * @param message message to process
+   * @param connector connector used to acknowledge or publish messages
+   */
   protected abstract void processMessage(Message message,Connector connector);
 
+  /**
+   * Starts message processing on the component executor, or returns its active handle.
+   * @return completion handle for message processing
+   * @throws CompletionException if this component has already been closed
+   */
   public CompletableFuture<Void> getNewExecutionHandle() {
     if (executor.isShutdown() || executor.isTerminated()) {
       throw new CompletionException(
@@ -96,6 +129,7 @@ public abstract class AbstractComponent implements Runnable, AutoCloseable {
     return currentExecution;
   }
 
+  /** Detaches and closes the currently attached process bundle, if any. */
   public void detachAndClose() {
     ProcessBundle bundle = processBundle.getAndSet(null);
     if (bundle != null) {
@@ -103,6 +137,11 @@ public abstract class AbstractComponent implements Runnable, AutoCloseable {
     }
   }
 
+  /**
+   * Attaches a process bundle if none is currently active.
+   * @param newBundle bundle to attach
+   * @return {@code true} if attached; otherwise {@code false}
+   */
   public boolean attachBundle(ProcessBundle newBundle) {
     if (processBundle.compareAndSet(null, newBundle)) {
       log.info("Starting new Process Bundle");
@@ -111,7 +150,9 @@ public abstract class AbstractComponent implements Runnable, AutoCloseable {
 
       future.whenComplete((result,ex) -> {
           if (ex != null) {
-            log.error(ex.getCause().getMessage());
+            log.error("Attached process bundle terminated exceptionally", ex);
+          } else {
+            log.info("Attached process bundle completed");
           }
           processBundle.compareAndSet(newBundle,null);
           bundleFuture.compareAndSet(future, null);
@@ -123,6 +164,10 @@ public abstract class AbstractComponent implements Runnable, AutoCloseable {
     return false;
   }
 
+  /**
+   * Waits for the active process bundle to finish, if one is attached.
+   * @throws InterruptedException if the waiting thread is interrupted
+   */
   public void joinActiveBundle() throws InterruptedException {
     CompletableFuture<?> future = bundleFuture.get();
     if (future != null) {
@@ -130,6 +175,7 @@ public abstract class AbstractComponent implements Runnable, AutoCloseable {
     }
   }
 
+  /** Stops message processing and closes any attached process bundle. */
   @Override
   public void close() {
 
@@ -150,6 +196,10 @@ public abstract class AbstractComponent implements Runnable, AutoCloseable {
     }
   }
 
+  /**
+   * Returns whether the component is closed, idle, or running a process bundle.
+   * @return current component lifecycle status
+   */
   public ComponentStatus getStatus() {
     if (currentExecution == null || currentExecution.isDone()) {
       return ComponentStatus.CLOSED;

@@ -1,0 +1,153 @@
+## `deploy/` — container and experiment deployment
+
+Contains Docker build recipes, Docker Compose definitions, Flower setup code,
+and files mounted into the containers.
+
+### `deploy/part.sh`
+
+Convenience entry point for `deploy/flower/partition.py`. It checks for a
+Python 3 command and invokes the partition script in M4ML compose-generation
+mode. It uses the existing CIFAR partition directories and writes
+`deploy/compose/node_standard.generated.yaml`. It does not create the
+partitions itself.
+
+### `deploy/compose/`
+
+Docker Compose YAML files define the services, networks, volumes, resource
+limits, and startup commands for experiment deployments.
+
+Files directly in this directory:
+
+| File | Purpose |
+| --- | --- |
+| `fedbn_node.yaml` | FedBN deployment using the node-oriented setup; includes the proxy/monitoring services configured in the file. |
+| `fedbn_standard.yaml` | FedBN Flower deployment with its standard server/client setup. |
+| `fedrep_standard.yaml` | Standard Flower deployment for the FedRep baseline. |
+| `flower_standard.yaml` | Standard Flower deployment, without the M4ML-generated node topology. |
+| `flower_standard.generated.yaml` | Generated Flower-only CIFAR deployment with a SuperLink and one SuperNode per existing data partition. |
+| `moon_standard.yaml` | Compose definition for the MOON experiment, including its server and replicated client service. |
+| `node_standard.yaml` | Standard M4ML node deployment definition. |
+| `node_test.yaml` | Test-oriented node deployment definition. |
+| `node_standard.generated.yaml` | Generated M4ML Compose file. `deploy/part.sh` invokes `deploy/flower/partition.py` to write it from the existing partition count; it is generated output, not a hand-maintained template. |
+
+The M4ML SuperLink services in `node_standard.yaml` and
+`node_standard.generated.yaml` persist Flower logs under
+`deploy/compose/logs/`. `training.log` contains run lifecycle events, rounds,
+and metrics; `flower-runtime.log` retains the full Flower subprocess output.
+Both files append across runs and are excluded from Git. To follow the concise
+training log from PowerShell, run
+`Get-Content .\deploy\compose\logs\training.log -Tail 60 -Wait`.
+
+Generate the Flower-only comparison deployment from the same partitions with:
+
+```powershell
+python .\deploy\flower\partition.py --dest_path .\deploy\flower\cifar-10-batches-py --superlink superlink --flower
+docker compose -f .\deploy\compose\flower_standard.generated.yaml config --quiet
+docker compose -f .\deploy\compose\node_standard.generated.yaml build monitor
+docker compose -f .\deploy\compose\flower_standard.generated.yaml up -d
+docker compose -f .\deploy\compose\flower_standard.generated.yaml logs -f superlink
+```
+
+This writes `flower_standard.generated.yaml` without the M4ML Java,
+RabbitMQ, or monitor services. It starts Flower's SuperLink and creates one
+Flower SuperNode service for each matching train/test partition pair. The
+SuperNodes wait for the SuperLink health check before starting. The client
+image requires NVIDIA GPU support because the quickstart-docker training
+handler exits when CUDA is unavailable. The Flower-only Compose file reuses
+the `node:v2.0` image instead of rebuilding it for each service. Build that
+shared image once with the `node_standard.generated.yaml` monitor build command
+above if it is not already available locally; this installs the Python, Java,
+and CUDA-enabled PyTorch dependencies. When the initial `flwr run --stream`
+command exits, the container logs its exit code and keeps SuperLink alive.
+Start a new Flower run against the still-running server with:
+
+```powershell
+docker exec -it superlink flwr run . remote-deployment --stream
+```
+
+This starts a new run; it does not resume an interrupted run. A CLI exit code
+of 0 alone also does not guarantee that all configured rounds completed.
+
+These M4ML SuperLink services also set
+`FLWR_DISABLE_RUNTIME_DEPENDENCY_INSTALLATION=1`. The Flower app's pinned
+dependencies are preinstalled in the `node:v2.0` image so each run does not
+spend its task lifetime creating a fresh environment with `uv sync`. Rebuild
+the shared image and recreate the services after changing these dependencies:
+`docker compose -f deploy\compose\node_standard.generated.yaml up -d --build --force-recreate`.
+
+#### `deploy/compose/cifar/`
+
+Contains eight FedProx Compose variants for CIFAR: `fedprox_node.yaml`,
+`fedprox_node10.yaml`, `fedprox_node20.yaml`, `fedprox_node30.yaml`,
+`fedprox_standard.yaml`, `fedprox_standard10.yaml`,
+`fedprox_standard20.yaml`, and `fedprox_standard30.yaml`. The `node` and
+`standard` names distinguish the deployment layouts; the numbered variants
+are alternate configurations of those layouts. Each file starts the Flower
+services and mounts the required baseline and data resources.
+
+#### `deploy/compose/mnist/`
+
+Contains twelve FedProx Compose variants for MNIST:
+`fedprox_node.yaml`, `fedprox_node10.yaml`, `fedprox_node20.yaml`,
+`fedprox_node30.yaml`, `fedprox_node_master.yaml`,
+`fedprox_node_slave.yaml`, `fedprox_standard.yaml`,
+`fedprox_standard10.yaml`, `fedprox_standard20.yaml`,
+`fedprox_standard30.yaml`, `fedprox_standard_master.yaml`, and
+`fedprox_standard_slave.yaml`. They provide node-oriented and standard
+deployments, including numbered and master/slave variants, with the MNIST
+dataset and FedProx baseline mounted into the containers.
+
+### `deploy/docker/`
+
+Docker build recipes create the container images used by the Compose files.
+
+| File | Purpose |
+| --- | --- |
+| `Dockerfile_fedbn` | Installs the runtime and dependencies for Flower's FedBN baseline. |
+| `Dockerfile_fedprox` | Installs the runtime and dependencies for Flower's FedProx baseline. |
+| `Dockerfile_fedrep` | Installs the runtime and dependencies for Flower's FedRep baseline. |
+| `Dockerfile_moon` | Installs the runtime and dependencies for Flower's MOON baseline. |
+| `Dockerfile_node_pytorch_mon` | Builds the Python/Java runtime image for the M4ML node and monitoring services, including Flower/PyTorch dependencies. |
+| `Dockerfile_rabbit` | Extends RabbitMQ's management image and enables the event-exchange and Prometheus plugins. |
+| `pyproject.toml` | Python project/dependency and tool configuration used when building or working with the deployment-side Python environment. |
+
+### `deploy/flower/`
+
+Holds the Flower setup script and its configuration, plus CIFAR partition data
+mounted by generated or hand-authored Compose deployments.
+
+| File | Purpose |
+| --- | --- |
+| `config.toml` | Flower remote-deployment configuration, including the server address and insecure connection setting. |
+| `partition.py` | Partitions dataset splits, reports/plots partition label distributions, and generates Flower or M4ML Compose YAML. Its `--partition` and `--splits` modes create data partitions; `--flower` and `--m4ml` modes generate Compose files. |
+
+#### `deploy/flower/cifar-10-batches-py/data/`
+
+Contains separate `train/` and `test/` partition trees. Each has
+`partition_0` through `partition_9`, containing partition dataset data and
+Hugging Face dataset metadata/state files. `partition.py` creates these
+artifacts when run in data-partitioning mode. The `dist_train.txt`,
+`dist_test.txt`, `dist_train.png`, and `dist_test.png` files record or
+visualize the corresponding partition label distributions and are produced
+by the partitioning/analysis code. These are generated data and are therefore
+not individually catalogued here.
+
+### `deploy/resources/`
+
+Configuration and test data mounted into deployments:
+
+| File | Purpose |
+| --- | --- |
+| `example_query.rq` | Example SPARQL query mounted into an M4ML server container. |
+| `prometheus.yml` | Prometheus scrape configuration for the Toxiproxy metrics endpoint. |
+| `proxies.json` | Toxiproxy proxy definitions, including the RabbitMQ and Flower traffic paths. |
+| `test.ttl` | Example RDF model/data mounted into M4ML node containers. |
+| `toxics.json` | Default Toxiproxy fault-injection definition submitted by the sidecar in applicable Compose configurations. |
+
+#### `deploy/resources/toxic_extra/`
+
+Contains eight optional Toxiproxy fault profiles: `bandwidth.json`,
+`latency_d.json`, `latency_u.json`, `reset.json`, and `toxic1.json` through
+`toxic4.json`. They describe alternate bandwidth, latency, timeout, and
+connection-reset behaviors. They are reference configurations; a deployment
+uses them only when selected/mounted in place of its active toxic definition.

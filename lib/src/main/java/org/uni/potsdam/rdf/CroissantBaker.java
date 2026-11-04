@@ -18,6 +18,7 @@ import org.apache.jena.vocabulary.RDF;
  * logical record sets, and their mapping to physical data sources.
  */
 public class CroissantBaker {
+  /** RDF model containing the dataset metadata. */
   public final Model model;
   private final Resource dataset;
 
@@ -37,6 +38,11 @@ public class CroissantBaker {
         .addProperty(CroissantVocab.conformsTo, "http://mlcommons.org/croissant/1.0");
   }
 
+  /**
+   * Wraps an existing RDF model, reusing its Croissant dataset or creating one if absent.
+   *
+   * @param existingModel model to use and update
+   */
   public CroissantBaker(Model existingModel) {
     this.model = existingModel;
     Resource datasetRes = model.listResourcesWithProperty(RDF.type, CroissantVocab.Dataset)
@@ -101,7 +107,9 @@ public class CroissantBaker {
    * @param name The field's attribute name or alias.
    * @param dataType The Schema.org Resource type (e.g., {@link CroissantVocab#Float}).
    * @param sourceKey The exact column name or JSON key in the raw data (e.g., "age_col").
-   * @param sourceRef The physical source containing this field (optional).
+  * @param sourceRef the physical source containing this field, or {@code null}
+  * @param description optional description of the field's source
+  * @return the created field resource
    */
    public Resource addField(Resource recordSet, String name, Resource dataType, String sourceKey, Resource sourceRef,String description) {
     Resource sourceNode = model.createResource();
@@ -127,6 +135,11 @@ public class CroissantBaker {
     return fieldNode;
   }
 
+  /**
+   * Sets the dataset modification timestamp when a value is provided.
+   *
+   * @param dateTime modification time, or {@code null} to leave it unchanged
+   */
   public void setLastModified(ZonedDateTime dateTime) {
     if (dateTime == null) return;
     String isoDate = dateTime.format(DateTimeFormatter.ISO_INSTANT);
@@ -157,9 +170,12 @@ public class CroissantBaker {
     return dep;
   }
   /**
-   * Adds a set of human-readable labels to a field.
-   * @param field The field resource (e.g., the label field).
-   * @param labels An array of labels in order (0="airplane", 1="automobile", etc.).
+   * Creates an enumerated label value, optionally recording its sample count.
+   *
+   * @param label human-readable label
+   * @param value integer code associated with the label
+   * @param size number of samples for the label, or {@code null} if unknown
+   * @return the created category-code resource
    */
   public Resource createLabelEnumeration(String label,int value,Long size) {
     Resource enumValue = model.createResource()
@@ -186,12 +202,23 @@ public class CroissantBaker {
     );
   }
 
+  /**
+   * Adds keywords to a field resource.
+   *
+   * @param fieldResource field to update
+   * @param keywords keywords to add
+   */
   public void addKeywordsToField(Resource fieldResource, List<String> keywords) {
     for (String keyword : keywords) {
       fieldResource.addProperty(CroissantVocab.keywords,keyword);
     }
   }
 
+  /**
+   * Serializes the metadata model as Turtle.
+   *
+   * @return UTF-8 Turtle bytes representing the model
+   */
   public byte[] serialize() {
     ByteArrayOutputStream out = new ByteArrayOutputStream();
     RDFDataMgr.write(out, model, Lang.TTL);

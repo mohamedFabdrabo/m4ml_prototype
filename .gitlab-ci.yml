@@ -1,0 +1,20 @@
+stages:
+  - deploy
+
+publish-javadocs:
+  stage: deploy
+  image: gradle:9.8.0-jdk21
+  tags:
+    - public
+  script:
+    - gradle :app:javadoc :lib:javadoc
+    - mkdir -p public/app public/lib
+    - cp -R app/build/docs/javadoc/. public/app/
+    - cp -R lib/build/docs/javadoc/. public/lib/
+    - cp pages/index.html public/index.html
+  pages: true
+  artifacts:
+    paths:
+      - public
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "onboarding"'
