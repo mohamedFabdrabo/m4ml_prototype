@@ -28,5 +28,5 @@ clientapp = "quickstart_docker.client_app:app"
 num_server_rounds = 20
 fraction_train = 0.8
 local_epochs = 1
-learning_rate = 0.01
-batch_size = 32
+learning_rate = 0.001
+batch_size = 16

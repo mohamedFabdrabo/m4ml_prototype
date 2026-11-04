@@ -5,6 +5,10 @@
 Contains post-run analysis scripts and their example input data.
 `experiments/configs/` is present but currently contains no files.
 
+See [EVALUATION_PLAN.md](EVALUATION_PLAN.md) for the paper-derived run matrix
+and the simplified runner plan: user inputs, automatic partition setup,
+generated Compose files, run workflow, and results layout.
+
 ### `experiments/analysis/gpu_usage/`
 
 | File | Purpose |
