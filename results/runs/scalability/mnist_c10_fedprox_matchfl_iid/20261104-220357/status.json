@@ -1,0 +1,27 @@
+{
+  "status": "invalid",
+  "reason": [
+    "Java app not found at C:\\Users\\mohmoh\\matchFL\\m4ml_prototype\\app\\build\\install\\app (run gradle installDist)",
+    "dataset not found at C:\\Users\\mohmoh\\matchFL\\m4ml_prototype\\benchmarks\\datasets\\my_local_mnist"
+  ],
+  "case": {
+    "experiment": "scalability",
+    "dataset": "mnist",
+    "clients": 10,
+    "algorithm": "fedprox",
+    "system": "matchfl",
+    "partition": "iid",
+    "alpha": null,
+    "straggler_fraction": 0.0,
+    "rounds": 100,
+    "seed": 42,
+    "proxy": {
+      "enabled": false
+    },
+    "name": "mnist_c10_fedprox_matchfl_iid",
+    "resolved_alpha": 100.0,
+    "model": "LogisticRegression",
+    "proxied_clients": [],
+    "ineligible_clients": []
+  }
+}

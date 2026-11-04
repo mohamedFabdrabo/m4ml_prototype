@@ -1,13 +1,83 @@
 
 
-## `experiments/` — analysis tools and reference measurements
-
-Contains post-run analysis scripts and their example input data.
-`experiments/configs/` is present but currently contains no files.
+## `experiments/` — evaluation runner, analysis tools and reference measurements
 
 See [EVALUATION_PLAN.md](EVALUATION_PLAN.md) for the paper-derived run matrix
-and the simplified runner plan: user inputs, automatic partition setup,
-generated Compose files, run workflow, and results layout.
+and the runner plan this directory implements.
+
+### Evaluation runner: `run_experiments.py`
+
+One script, one config file. It turns a condition into generated Docker
+Compose files (modelled on `deploy/compose/mnist/fedprox_standard.yaml`,
+`fedprox_node.yaml` and `fedbn_standard.yaml`), starts them, waits for the
+Flower run, collects logs and metrics, and removes only that run's Compose
+project.
+
+Requirements: Python 3.10+ with `pyyaml`, Docker Compose v2, the images built
+once per host
+(`docker build -f deploy/docker/Dockerfile_fedprox -t flower_fedprox:v1.0 deploy/docker`,
+`docker build -f deploy/docker/Dockerfile_rabbit -t rabbit_plug:management deploy/docker`),
+the Java app installed (`gradle installDist` -> `app/build/install/app`), and
+the parquet datasets under `benchmarks/datasets/` (see `experiments.yaml`).
+Run the script on the primary server; secondary servers are reached through
+Docker contexts and need the same repository checkout, images and datasets.
+
+```powershell
+# show the 164 paper cases and any validation problems, without running
+python experiments\run_experiments.py --experiment all --list
+
+# one condition
+python experiments\run_experiments.py --experiment scalability --dataset mnist --clients 10 `
+  --algorithm fedprox --system matchfl --rounds 100
+
+# non-IID + stragglers with network impairment through Toxiproxy
+python experiments\run_experiments.py --dataset mnist --clients 20 --algorithm fedbn --system flower `
+  --partition dirichlet --alpha 0.1 --straggler-fraction 0.5 `
+  --proxy --bandwidth-kbps 2000 --latency-ms 300 --jitter-ms 50 --proxy-client-fraction 0.5
+
+# a whole experiment (filters narrow it down), or everything
+python experiments\run_experiments.py --experiment non_iid --dataset mnist
+python experiments\run_experiments.py --experiment all
+
+# prepare run dirs and Compose files only
+python experiments\run_experiments.py --experiment stragglers --dry-run
+```
+
+All defaults live in [experiments.yaml](experiments.yaml): servers (Docker
+contexts, repo path on each host, routable address of the primary server),
+datasets, per-algorithm hyper-parameters, resources, proxy profile, MatchFL
+query/metadata and the paper matrix. A fully specified
+`--dataset --clients --algorithm --system` runs a single case; otherwise
+`--experiment` expands the matrix and the other options act as filters.
+
+How it maps onto the existing setup:
+
+- The Flower app (`benchmarks/baselines/fedprox`) partitions data inside each
+  client from `dataset.alpha`/`seed`; the runner writes a per-run
+  `pyproject.toml` into the run directory and bind-mounts it read-only over
+  the baseline's one, so Flower and MatchFL runs use identical settings and
+  the repository file is never modified. `iid` is rendered as the
+  configured `iid_alpha`; `alpha=0` is rejected unless
+  `partition.alpha_zero_substitute` is set explicitly.
+- Clients are split over at most three servers (<= 30 each, globally unique
+  `partition-id`s). The first server hosts superlink (+ rabbitmq/monitor for
+  MatchFL, + toxiproxy/prometheus when the proxy is on) and publishes the
+  ports other servers connect to. Secondary servers only run supernodes.
+- With `--proxy`, a seeded share of clients connects through Toxiproxy
+  (bandwidth + latency/jitter toxics); the rest connect directly.
+  Toxiproxy byte counters are exported from Prometheus into `prometheus.csv`.
+- Status is derived from the superlink log (`Run finished N round(s)`), not
+  from container exit codes, because the existing commands always `exit 1`.
+
+Each run writes `results/runs/<experiment>/<case>/<run-id>/` with
+`config.yaml`, `compose/<server>.yaml`, `pyproject.toml`, `proxy/` (proxy),
+`partitions.json`, `metrics.csv`, `matching.csv` (MatchFL), `prometheus.csv`
+(proxy), `logs/` and `status.json`. Retries never overwrite earlier runs.
+
+Known gaps to settle before the full campaign: a FedBN model for CIFAR-100
+(`FedBNCNN` is 28x28-only, so `datasets.cifar100.model.fedbn` is `null`), the
+paper's exact jitter value, and per-client RDF metadata if selection
+experiments need ineligible clients (`matchfl.ineligible_metadata`).
 
 ### `experiments/analysis/gpu_usage/`
 
