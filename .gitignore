@@ -25,4 +25,5 @@ build
 .kotlin
 
 .vscode
+.venv
 NOTES.md

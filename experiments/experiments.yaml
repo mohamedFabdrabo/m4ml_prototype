@@ -2,7 +2,7 @@
 # Every value can be overridden on the command line; paths are relative to the
 # repository root unless absolute.
 
-docker: [docker]                 # e.g. [sudo, docker] on the servers
+docker: [sudo, docker]                 # e.g. [sudo, docker] on the servers
 results_root: results/runs
 baseline_dir: benchmarks/baselines/fedprox   # unified FedProx/FedBN Flower app
 app_dir: app/build/install/app               # Gradle install output of the Java app
