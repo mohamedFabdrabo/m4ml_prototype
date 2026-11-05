@@ -262,10 +262,13 @@ def generate_m4ml_compose(partition_counts:int,superlink_address: str,output_pat
                 'depends_on': ['toxiproxy'],
                 'volumes': [
                     f'{host_path("deploy", "resources", "prometheus.yml")}:/etc/prometheus/prometheus.yml',
-                    f'{host_path("deploy", "compose", "logs", "prometheus")}:/prometheus'
+                    'prometheus-data:/prometheus'
                 ],
                 'ports': ['127.0.0.1:9090:9090'],
-                'command': ['--storage.tsdb.path=/prometheus'],
+                'command': [
+                    '--config.file=/etc/prometheus/prometheus.yml',
+                    '--storage.tsdb.path=/prometheus'
+                ],
                 'networks': ['flwr-network']
             },
             'rabbitmq': {
@@ -296,6 +299,9 @@ def generate_m4ml_compose(partition_counts:int,superlink_address: str,output_pat
         },
         'networks': {
             'flwr-network': None
+        },
+        'volumes': {
+            'prometheus-data': None
         }
     }
 
@@ -385,17 +391,22 @@ def generate_flower_compose(
     data_base_path: str,
     superlink_address: str,
     output_path: str,
+    algorithm: str = "FedAvg",
 ):
+    if algorithm not in {"FedAvg", "FedProx"}:
+        raise ValueError(f"Unsupported Flower algorithm: {algorithm}")
     compose_dir = os.path.dirname(os.path.abspath(output_path))
     deploy_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
     repo_dir = os.path.dirname(deploy_dir)
     data_dir = os.path.abspath(os.path.join(data_base_path, "data"))
+    compose_name = os.path.splitext(os.path.basename(output_path))[0].replace("-", "_")
+    proximal_mu = "1.0" if algorithm == "FedProx" else "0.0"
 
     def compose_path(path: str) -> str:
         return os.path.relpath(path, compose_dir).replace(os.sep, "/")
 
     compose = {
-        'name': 'flower_baseline',
+        'name': compose_name,
         'services': {},
         'networks': {
             'flwr-network': None
@@ -404,10 +415,11 @@ def generate_flower_compose(
     if superlink_address == "superlink":
         compose['services']['superlink'] = {
             'image': IMAGE_VERSION,
-            'container_name': 'superlink',
             'networks': ['flwr-network'],
             'environment': [
-                'FLWR_DISABLE_RUNTIME_DEPENDENCY_INSTALLATION=1'
+                'FLWR_DISABLE_RUNTIME_DEPENDENCY_INSTALLATION=1',
+                f'M4ML_ALGORITHM={algorithm}',
+                f'M4ML_PROXIMAL_MU={proximal_mu}'
             ],
             'volumes': [
                 f'{compose_path(os.path.join(deploy_dir, "flower", "config.toml"))}:/root/.flwr/config.toml',
@@ -456,23 +468,19 @@ until python -c "import socket; socket.create_connection(('127.0.0.1', 9093), 2)
   fi
   sleep 1
 done
+echo "[M4ML] Flower run CLI started"
 set +e
 flwr run . remote-deployment --stream
 run_exit_code=$?
 set -e
-if [ "$$run_exit_code" -eq 0 ]; then
-  echo "[Flower baseline] flwr run CLI exited 0; this does not confirm all rounds completed."
-else
-  echo "[Flower baseline] flwr run CLI exited with code $$run_exit_code." >&2
-fi
-echo "[Flower baseline] Keeping SuperLink alive; start another run with docker exec."
+echo "[M4ML] Flower run CLI exited with code $$run_exit_code"
 wait "$$superlink_pid"
 """
             ]
         }
 
     for i in range(0, partition_counts):
-        node_name = f'supernode_{i}'
+        node_name = f'super_node_{i}'
         compose['services'][node_name] = {
             'image': IMAGE_VERSION,
             'networks': ['flwr-network'],
@@ -520,6 +528,8 @@ def main():
     parser.add_argument("--splits", action="store_true", help="Run the data partitioning logic")
     parser.add_argument("--labels", type=comma_separated_ints,help="e.g., 1,2,3")
     parser.add_argument("--flower", action="store_true", help="Generate the Flower baseline Compose file")
+    parser.add_argument("--flower-algorithm", choices=["FedAvg", "FedProx"], default="FedAvg",
+                        help="Algorithm selected by the Flower baseline Compose file")
     parser.add_argument("--m4ml", action="store_true", help="Generate the M4ML Compose file")
 
     parser.add_argument("--file_path", type=str)
@@ -570,7 +580,9 @@ def main():
             if not train_ids or train_ids != test_ids or train_ids != list(range(len(train_ids))):
                 raise ValueError("Train and test partitions must have matching, contiguous partition IDs starting at 0")
             output_path = args.flower_output or os.path.join(os.path.dirname(__file__), "..", "compose", "flower_standard.generated.yaml")
-            generate_flower_compose(len(train_ids),args.dest_path,args.superlink,output_path)
+            generate_flower_compose(
+                len(train_ids), args.dest_path, args.superlink, output_path, args.flower_algorithm
+            )
         if args.m4ml:
             train_ids = get_partition_ids(args.dest_path, "train")
             test_ids = get_partition_ids(args.dest_path, "test")

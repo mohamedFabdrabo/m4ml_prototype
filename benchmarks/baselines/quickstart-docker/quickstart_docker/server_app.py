@@ -1,5 +1,7 @@
 """quickstart-docker: A Flower / PyTorch app."""
 
+import os
+
 import torch
 from flwr.app import ArrayRecord, ConfigRecord,Context, Message, MetricRecord, RecordDict
 from flwr.serverapp import Grid, ServerApp
@@ -21,6 +23,15 @@ def main(grid: Grid, context: Context) -> None:
     fraction_train: float = context.run_config["fraction_train"]
     num_rounds: int = context.run_config["num_server_rounds"]
     lr: float = context.run_config["learning_rate"]
+    algorithm = os.environ.get("M4ML_ALGORITHM", "FedAvg")
+    proximal_mu = float(os.environ.get("M4ML_PROXIMAL_MU", "1.0"))
+    if algorithm not in {"FedAvg", "FedProx"}:
+        raise ValueError(f"Unsupported algorithm: {algorithm}")
+    if algorithm == "FedProx" and proximal_mu <= 0:
+        raise ValueError("FedProx requires M4ML_PROXIMAL_MU to be greater than zero")
+    if algorithm == "FedAvg":
+        proximal_mu = 0.0
+    print(f"[M4ML] Algorithm: {algorithm}; proximal_mu={proximal_mu}")
 
     # Load global model
     global_model = Net()
@@ -34,7 +45,7 @@ def main(grid: Grid, context: Context) -> None:
         grid=grid,
         initial_arrays=arrays,
         num_rounds=num_rounds,
-        train_config=ConfigRecord({"lr": lr}),
+        train_config=ConfigRecord({"lr": lr, "proximal_mu": proximal_mu}),
         evaluate_fn=evaluate
     )
 

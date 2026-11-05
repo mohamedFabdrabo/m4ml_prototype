@@ -26,4 +26,8 @@ build
 
 .vscode
 .venv
+results/
+experiments/__pycache__/
+experiments/tests
+deploy/flower/__pycache__
 NOTES.md

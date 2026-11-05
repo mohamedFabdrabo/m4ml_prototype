@@ -70,9 +70,13 @@ def load_data(partition_id: int, num_partitions: int,batch_size: int):
     testloader = DataLoader(partition_train_test["test"], batch_size=batch_size)
     return trainloader, testloader
 
-def train(net, trainloader, epochs, lr, device):
-    """Train the model on the training set."""
+def train(net, trainloader, epochs, lr, device, proximal_mu=0.0):
+    """Train locally with optional FedProx regularization."""
+    if proximal_mu < 0:
+        raise ValueError("proximal_mu must be non-negative")
+
     net.to(device)  # move model to GPU if available
+    global_parameters = [parameter.detach().clone() for parameter in net.parameters()]
     criterion = torch.nn.CrossEntropyLoss().to(device)
     optimizer = torch.optim.Adam(net.parameters(), lr=lr,weight_decay=1e-4)
     net.train()
@@ -83,6 +87,11 @@ def train(net, trainloader, epochs, lr, device):
             labels = batch["label"].to(device)
             optimizer.zero_grad()
             loss = criterion(net(images), labels)
+            if proximal_mu:
+                proximal_term = torch.zeros((), device=device)
+                for parameter, global_parameter in zip(net.parameters(), global_parameters):
+                    proximal_term += torch.sum((parameter - global_parameter) ** 2)
+                loss += (proximal_mu / 2) * proximal_term
             loss.backward()
             optimizer.step()
             running_loss += loss.item()

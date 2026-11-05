@@ -33,6 +33,7 @@ def train(msg: Message, context: Context):
         context.run_config["local_epochs"],
         msg.content["config"]["lr"],
         device,
+        float(msg.content["config"]["proximal_mu"]),
     )
 
     # Construct and return reply Message

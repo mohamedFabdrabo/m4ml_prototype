@@ -38,10 +38,11 @@ services:
     - toxiproxy
     volumes:
     - ../../resources/prometheus.yml:/etc/prometheus/prometheus.yml
-    - ../logs/prometheus:/prometheus
+    - prometheus-data:/prometheus
     ports:
     - 127.0.0.1:9090:9090
     command:
+    - --config.file=/etc/prometheus/prometheus.yml
     - --storage.tsdb.path=/prometheus
     networks:
     - flwr-network
@@ -371,3 +372,5 @@ services:
       --cmd=\"flower-supernode --insecure --superlink localhost:9095\""
 networks:
   flwr-network: null
+volumes:
+  prometheus-data: null

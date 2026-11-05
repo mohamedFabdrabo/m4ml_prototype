@@ -53,31 +53,51 @@ python experiments\run_experiments.py --experiment all
 python experiments\run_experiments.py --experiment stragglers --run
 ```
 
-### Collect results from the generated node Compose file
+### Run and collect results from a Compose file
 
-The node Compose file routes client RabbitMQ traffic through Toxiproxy. Its
-Prometheus service is available at `http://127.0.0.1:9090` and stores its
-time-series database under `deploy/compose/logs/prometheus/`. Record the start
-time before bringing the services up, then collect results after training
-finishes but before running `docker compose down`:
+The same Bash workflow can run the node topology or either Flower-only
+algorithm variant:
 
-```powershell
-$compose = ".\deploy\compose\node-compose\node_standard.generated.yaml"
-$startedAt = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
-$runId = Get-Date -Format "yyyyMMdd-HHmmss"
-docker compose -f $compose up -d
-# Wait for "Run finished ..." in the superlink logs.
-python .\experiments\collect_compose_results.py --compose-file $compose `
-  --start-time $startedAt --output "results\runs\manual\$runId"
-docker compose -f $compose down
+```bash
+sudo -E bash experiments/run_and_collect.sh \
+  --compose-file deploy/compose/node-compose/node_standard.generated.yaml
+sudo -E bash experiments/run_and_collect.sh \
+  --compose-file deploy/compose/flower-compose/flower_fedprox_noise.yaml
+sudo -E bash experiments/run_and_collect.sh \
+  --compose-file deploy/compose/flower-compose/flower_fedavg_noise.yaml
 ```
 
+Choose a different Compose file with `--compose-file` (paths are relative to the
+repository root or can be absolute). Without that option, the node Compose file
+is used. The Flower variant Compose files use the same `superlink` and
+`super_node_<id>` service names as the node topology, but use distinct project
+names so the variants can be run separately.
+
+The selected file must define a `superlink` service that emits the M4ML
+`Flower run CLI exited with code N` log marker. Set `--timeout-seconds` to
+change the default four-hour timeout.
+
+The script validates the Compose configuration, removes stale services and
+orphans from that Compose project, starts a fresh run, waits for Flower's run
+process to exit (up to four hours by default), collects results, and removes the
+containers. Cleanup also runs on script failure or interruption. It does not
+remove images or named volumes. Results go into a new
+`results/runs/manual/<run-id>/` directory. When invoked with `sudo`, the script
+returns ownership of that run's output directory to the invoking user. Set
+`--timeout-seconds` or `RUN_TIMEOUT_SECONDS` to change the timeout. On timeout
+it collects partial logs before removing the containers.
+
 The collector saves the Compose file and resolved configuration, per-service
-logs, parsed training metrics, a run status, and Toxiproxy sent/received byte
-counters as `prometheus.csv` under the selected output directory.
-`network_summary.json` reports the observed byte-counter deltas per direction
-and proxy. These are byte measurements, not message counts. The Prometheus
-port is bound to localhost only.
+logs, parsed training/evaluation metrics, and a run status. It reads Docker
+network counters for the Flower/M4ML traffic containers, writes per-container
+counts to `network_stats.csv`, and summarizes them in `network_summary.json`.
+`total_bytes` is the sum of those containers' outbound bytes; it counts network
+egress (including protocol/control traffic), not just model payload. Toxiproxy
+and Prometheus are not required for this measurement. Flower FedAvg and FedProx
+variants use identical topology and share the baseline training-round setting;
+the FedProx variant sets `M4ML_PROXIMAL_MU=1.0`, while FedAvg sets it to `0.0`.
+A run is marked complete only when the Flower CLI exits successfully and
+evaluation results exist for every configured round.
 
 All defaults live in [experiments.yaml](experiments.yaml): servers (Docker
 contexts, repo path on each host, routable address of the primary server),

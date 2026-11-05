@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Collect logs and Toxiproxy metrics from a completed Compose run."""
+"""Collect Flower logs and Compose container network metrics from a completed run."""
 
 from __future__ import annotations
 
 import argparse
 import csv
 import json
+import re
 import subprocess
 import sys
 import time
@@ -13,9 +14,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 if __package__:
-    from .run_experiments import export_prometheus, parse_superlink_log, write_metrics_csv
+    from .run_experiments import parse_superlink_log, write_metrics_csv
 else:
-    from run_experiments import export_prometheus, parse_superlink_log, write_metrics_csv
+    from run_experiments import parse_superlink_log, write_metrics_csv
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_COMPOSE = ROOT / "deploy" / "compose" / "node-compose" / "node_standard.generated.yaml"
@@ -53,32 +54,87 @@ def default_output_dir() -> Path:
     return ROOT / "results" / "runs" / "manual" / run_id
 
 
-def summarize_network_metrics(path: Path) -> list[dict]:
-    series: dict[tuple[str, str], list[tuple[float, float]]] = {}
-    with path.open(newline="", encoding="utf-8") as fh:
-        for row in csv.DictReader(fh):
-            key = row["metric"], row["labels"]
-            series.setdefault(key, []).append((float(row["timestamp"]), float(row["value_bytes"])))
+SIZE_RE = re.compile(r"^\s*([0-9]+(?:\.[0-9]+)?)\s*([KMGTPE]?i?B)\s*$", re.IGNORECASE)
+NETWORK_SERVICES = {"superlink", "rabbitmq", "monitor", "toxiproxy"}
 
-    summary = []
-    for (metric, labels), values in sorted(series.items()):
-        values.sort()
-        transferred = 0.0
-        for (_, previous), (_, current) in zip(values, values[1:]):
-            transferred += current - previous if current >= previous else current
-        summary.append({
-            "metric": metric,
-            "labels": json.loads(labels),
-            "samples": len(values),
-            "start_cumulative_bytes": values[0][1],
-            "end_cumulative_bytes": values[-1][1],
-            "transferred_bytes": transferred,
+
+def parse_byte_size(value: str) -> int:
+    match = SIZE_RE.fullmatch(value)
+    if not match:
+        raise ValueError(f"Unrecognized Docker stats byte value: {value!r}")
+    magnitude = float(match.group(1))
+    unit = match.group(2).upper()
+    prefix = unit[0] if unit != "B" else ""
+    power = "KMGTPE".find(prefix) + 1 if prefix else 0
+    base = 1024 if "I" in unit else 1000
+    return round(magnitude * base**power)
+
+
+def parse_docker_stats(text: str, service: str) -> list[dict]:
+    records = []
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        container, network_io = line.split("\t", 1)
+        received, sent = (part.strip() for part in network_io.split("/", 1))
+        records.append({
+            "service": service,
+            "container": container,
+            "received_bytes": parse_byte_size(received),
+            "sent_bytes": parse_byte_size(sent),
         })
-    return summary
+    return records
 
 
-def collect(compose_file: Path, output_dir: Path, started_at: float, prometheus_url: str,
-            step_s: int) -> int:
+def collect_container_network_metrics(compose_file: Path, services: list[str]) -> list[dict]:
+    traffic_services = [
+        service for service in services
+        if service in NETWORK_SERVICES
+        or service.startswith(("super_node_", "supernode_", "super-node-"))
+    ]
+    records = []
+    errors = []
+    for service in traffic_services:
+        ids = compose(compose_file, "ps", "-q", service, check=False).stdout.split()
+        if not ids:
+            errors.append(f"No running container found for traffic service {service}.")
+            continue
+        result = subprocess.run(
+            ["docker", "stats", "--no-stream", "--format", "{{.Name}}\t{{.NetIO}}", *ids],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if result.returncode:
+            errors.append(f"Could not read Docker network stats for {service}: {result.stderr.strip()}")
+            continue
+        try:
+            records.extend(parse_docker_stats(result.stdout, service))
+        except ValueError as exc:
+            errors.append(str(exc))
+    if errors:
+        raise RuntimeError("; ".join(errors))
+    if not records:
+        raise RuntimeError("Compose file has no recognized Flower/M4ML traffic services.")
+    return records
+
+
+def summarize_container_network_metrics(records: list[dict]) -> dict:
+    received = sum(record["received_bytes"] for record in records)
+    sent = sum(record["sent_bytes"] for record in records)
+    return {
+        "source": "Docker container network counters",
+        "units": "bytes",
+        "measurement": "Cumulative container network I/O; total_bytes is the sum of egress counters.",
+        "incoming_bytes": received,
+        "outgoing_bytes": sent,
+        "total_bytes": sent,
+        "containers": records,
+    }
+
+
+def collect(compose_file: Path, output_dir: Path, started_at: float) -> int:
     output_dir.mkdir(parents=True, exist_ok=False)
     logs_dir = output_dir / "logs"
     logs_dir.mkdir()
@@ -112,21 +168,23 @@ def collect(compose_file: Path, output_dir: Path, started_at: float, prometheus_
         )
 
     ended_at = time.time()
-    prometheus_error = None
-    if "prometheus" in services:
-        prometheus_error = export_prometheus(prometheus_url, started_at, ended_at, step_s, output_dir)
-        if prometheus_error:
-            errors.append(f"Prometheus export failed: {prometheus_error}")
-        else:
-            with (output_dir / "prometheus.csv").open(newline="", encoding="utf-8") as fh:
-                prometheus_rows = sum(1 for _ in csv.DictReader(fh))
-            if not prometheus_rows:
-                errors.append("Prometheus returned no Toxiproxy byte-counter samples for this time range.")
-            else:
-                network_summary = summarize_network_metrics(output_dir / "prometheus.csv")
-                (output_dir / "network_summary.json").write_text(
-                    json.dumps(network_summary, indent=2), encoding="utf-8"
-                )
+    traffic_metrics_status = "collected"
+    try:
+        network_metrics = collect_container_network_metrics(compose_file, services)
+    except RuntimeError as exc:
+        errors.append(f"Container traffic metrics unavailable: {exc}")
+        traffic_metrics_status = "unavailable"
+    else:
+        (output_dir / "network_summary.json").write_text(
+            json.dumps(summarize_container_network_metrics(network_metrics), indent=2),
+            encoding="utf-8",
+        )
+        with (output_dir / "network_stats.csv").open("w", newline="", encoding="utf-8") as fh:
+            writer = csv.DictWriter(
+                fh, fieldnames=["service", "container", "received_bytes", "sent_bytes"]
+            )
+            writer.writeheader()
+            writer.writerows(network_metrics)
 
     status = {
         "status": "collected" if not errors else "partial",
@@ -134,8 +192,8 @@ def collect(compose_file: Path, output_dir: Path, started_at: float, prometheus_
         "started_at": datetime.fromtimestamp(started_at, timezone.utc).isoformat(),
         "collected_at": datetime.fromtimestamp(ended_at, timezone.utc).isoformat(),
         "compose_file": str(compose_file),
-        "prometheus_url": prometheus_url if "prometheus" in services else None,
-        "prometheus_step_s": step_s if "prometheus" in services else None,
+        "output_dir": str(output_dir),
+        "traffic_metrics": traffic_metrics_status,
         "errors": errors,
     }
     (output_dir / "status.json").write_text(json.dumps(status, indent=2), encoding="utf-8")
@@ -155,8 +213,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         type=parse_timestamp,
         help="Run start as Unix seconds or timezone-qualified ISO-8601",
     )
-    parser.add_argument("--prometheus-url", default="http://127.0.0.1:9090")
-    parser.add_argument("--step", type=int, default=5, help="Prometheus query step in seconds")
     return parser.parse_args(argv)
 
 
@@ -167,12 +223,10 @@ def main(argv: list[str] | None = None) -> int:
     output_dir = output_dir.resolve()
     if not compose_file.is_file():
         sys.exit(f"Compose file not found: {compose_file}")
-    if args.step <= 0:
-        sys.exit("--step must be greater than zero")
     if args.start_time > time.time():
         sys.exit("--start-time cannot be in the future")
     try:
-        return collect(compose_file, output_dir, args.start_time, args.prometheus_url, args.step)
+        return collect(compose_file, output_dir, args.start_time)
     except (OSError, RuntimeError) as exc:
         sys.exit(str(exc))
 

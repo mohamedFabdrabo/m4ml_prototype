@@ -25,6 +25,8 @@ Files directly in this directory:
 | `fedrep_standard.yaml` | Standard Flower deployment for the FedRep baseline. |
 | `flower_standard.yaml` | Standard Flower deployment, without the M4ML-generated node topology. |
 | `flower_standard.generated.yaml` | Generated Flower-only CIFAR deployment with a SuperLink and one SuperNode per existing data partition. |
+| `flower-compose/flower_fedprox_noise.yaml` | Flower-only FedProx run with the node topology's service names and shared result collector. |
+| `flower-compose/flower_fedavg_noise.yaml` | Matching Flower-only FedAvg comparison run. |
 | `moon_standard.yaml` | Compose definition for the MOON experiment, including its server and replicated client service. |
 | `node_standard.yaml` | Standard M4ML node deployment definition. |
 | `node_test.yaml` | Test-oriented node deployment definition. |
@@ -38,35 +40,30 @@ Both files append across runs and are excluded from Git. To follow the concise
 training log from PowerShell, run
 `Get-Content .\deploy\compose\logs\training.log -Tail 60 -Wait`.
 
-Generate the Flower-only comparison deployment from the same partitions with:
+Generate the Flower-only comparison deployments from the same partitions with:
 
-```powershell
-python .\deploy\flower\partition.py --dest_path .\deploy\flower\cifar-10-batches-py --superlink superlink --flower
-docker compose -f .\deploy\compose\flower_standard.generated.yaml config --quiet
-docker compose -f .\deploy\compose\node-compose\node_standard.generated.yaml build monitor
-docker compose -f .\deploy\compose\flower_standard.generated.yaml up -d
-docker compose -f .\deploy\compose\flower_standard.generated.yaml logs -f superlink
+```bash
+python3 deploy/flower/partition.py --dest_path deploy/flower/cifar-10-batches-py \
+  --superlink superlink --flower --flower-algorithm FedProx \
+  --flower_output deploy/compose/flower-compose/flower_fedprox_noise.yaml
+python3 deploy/flower/partition.py --dest_path deploy/flower/cifar-10-batches-py \
+  --superlink superlink --flower --flower-algorithm FedAvg \
+  --flower_output deploy/compose/flower-compose/flower_fedavg_noise.yaml
+sudo -E bash experiments/run_and_collect.sh \
+  --compose-file deploy/compose/flower-compose/flower_fedprox_noise.yaml
+sudo -E bash experiments/run_and_collect.sh \
+  --compose-file deploy/compose/flower-compose/flower_fedavg_noise.yaml
 ```
 
-This writes `flower_standard.generated.yaml` without the M4ML Java,
-RabbitMQ, or monitor services. It starts Flower's SuperLink and creates one
-Flower SuperNode service for each matching train/test partition pair. The
-SuperNodes wait for the SuperLink health check before starting. The client
-image requires NVIDIA GPU support because the quickstart-docker training
-handler exits when CUDA is unavailable. The Flower-only Compose file reuses
-the `node:v2.0` image instead of rebuilding it for each service. Build that
-shared image once with the M4ML node Compose monitor build command
-above if it is not already available locally; this installs the Python, Java,
-and CUDA-enabled PyTorch dependencies. When the initial `flwr run --stream`
-command exits, the container logs its exit code and keeps SuperLink alive.
-Start a new Flower run against the still-running server with:
-
-```powershell
-docker exec -it superlink flwr run . remote-deployment --stream
-```
-
-This starts a new run; it does not resume an interrupted run. A CLI exit code
-of 0 alone also does not guarantee that all configured rounds completed.
+The generated files retain the Flower-only SuperLink/SuperNode topology, use
+the same service names as the M4ML node Compose file, and emit the completion
+marker expected by `run_and_collect.sh`. FedProx uses a client-side proximal
+term with `mu=1.0`; FedAvg uses `mu=0.0`. Both use the shared number of server
+rounds in `quickstart-docker/pyproject.toml`. The image requires NVIDIA GPU
+support because the quickstart-docker training handler exits when CUDA is
+unavailable. The Flower Compose files reuse `node:v2.0`; build it once with
+`docker compose -f deploy/compose/node-compose/node_standard.generated.yaml
+build monitor` if it is not available locally.
 
 These M4ML SuperLink services also set
 `FLWR_DISABLE_RUNTIME_DEPENDENCY_INSTALLATION=1`. The Flower app's pinned

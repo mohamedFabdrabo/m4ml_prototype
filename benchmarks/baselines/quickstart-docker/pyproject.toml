@@ -25,7 +25,7 @@ serverapp = "quickstart_docker.server_app:app"
 clientapp = "quickstart_docker.client_app:app"
 
 [tool.flwr.app.config]
-num_server_rounds = 20
+num_server_rounds = 100
 fraction_train = 0.8
 local_epochs = 1
 learning_rate = 0.001

@@ -578,11 +578,16 @@ def primary_services(cfg: dict, case: dict, server: dict, multi_host: bool, run_
                 f"curl -s -X POST http://toxiproxy:8474/proxies/{proxy_name}/toxics "
                 "-H 'Content-Type: application/json' -d @\\\"$$file\\\"; echo; done\""),
         }
+    if case["proxy"]["enabled"] or case["system"] == "matchfl":
+        prom_dependencies = ["toxiproxy"] if case["proxy"]["enabled"] else ["rabbitmq"]
         services["prometheus"] = {
-            "image": "prom/prometheus:latest", "networks": [NETWORK], "depends_on": ["toxiproxy"],
+            "image": "prom/prometheus:latest", "networks": [NETWORK],
+            "depends_on": prom_dependencies,
             "volumes": [f"{host_path(server, 'deploy/resources/prometheus.yml', compose_dir)}:"
                         "/etc/prometheus/prometheus.yml"],
             "ports": [f"{ports['prometheus']}:9090"],
+            "command": ["--config.file=/etc/prometheus/prometheus.yml",
+                        "--storage.tsdb.path=/prometheus"],
         }
     return services
 
@@ -674,6 +679,13 @@ HISTORY_RE = re.compile(r"History \((loss|metrics), (centralized|distributed)(?:
 TS_RE = re.compile(r"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d+))?Z")
 PUBLISH_QUERY_RE = re.compile(r"PUBLISH : SERVER_QUERY:([^:\s]+):")
 NUM = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?"
+FLOWER_ROUNDS_RE = re.compile(r"Number of rounds:\s*(\d+)")
+FLOWER_INITIAL_EVAL_RE = re.compile(r"Initial global evaluation results:\s*(\{.*\})")
+FLOWER_AGGREGATE_RE = re.compile(r"Aggregated MetricRecord:\s*(\{.*\})")
+FLOWER_EXIT_RE = re.compile(r"Flower run CLI exited with code (\d+)")
+FLOWER_ALGORITHM_RE = re.compile(r"\[M4ML\] Algorithm: ([A-Za-z]+); proximal_mu=(" + NUM + r")")
+FLOWER_METRIC_RE = re.compile(r"'([^']+)':\s*(" + NUM + r")")
+ANSI_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 
 
 def parse_ts(line: str) -> float | None:
@@ -686,6 +698,10 @@ def parse_ts(line: str) -> float | None:
 
 def parse_superlink_log(text: str) -> dict:
     """Extract per-round metrics and the run summary from a superlink log."""
+    flower_lines = [ANSI_RE.sub("", line) for line in text.splitlines()]
+    if any(FLOWER_AGGREGATE_RE.search(line) for line in flower_lines):
+        return parse_flower_serverapp_log(flower_lines)
+
     lines = text.splitlines()
     rounds: dict[int, dict] = {}
     row = lambda r: rounds.setdefault(r, {"round": r})  # noqa: E731
@@ -737,8 +753,94 @@ def parse_superlink_log(text: str) -> dict:
     return {"rounds": [rounds[k] for k in sorted(rounds)], **summary}
 
 
+def parse_flower_serverapp_log(lines: list[str]) -> dict:
+    """Extract Flower ServerApp's per-round aggregated train/evaluation metrics."""
+    rounds: dict[int, dict] = {}
+    configured_rounds = None
+    cli_exit_code = None
+    current_round = 0
+    start_ts = None
+    run_start_ts = None
+    exit_ts = None
+    algorithm = None
+    proximal_mu = None
+
+    def row(round_number: int) -> dict:
+        return rounds.setdefault(round_number, {"round": round_number})
+
+    for line in lines:
+        if "Flower run CLI started" in line and run_start_ts is None:
+            run_start_ts = parse_ts(line)
+
+        match = FLOWER_ALGORITHM_RE.search(line)
+        if match:
+            algorithm = match.group(1)
+            proximal_mu = float(match.group(2))
+
+        match = FLOWER_ROUNDS_RE.search(line)
+        if match:
+            configured_rounds = int(match.group(1))
+
+        match = FLOWER_EXIT_RE.search(line)
+        if match:
+            cli_exit_code = int(match.group(1))
+            exit_ts = parse_ts(line)
+
+        match = FLOWER_INITIAL_EVAL_RE.search(line)
+        if match:
+            metrics = {key: float(value) for key, value in FLOWER_METRIC_RE.findall(match.group(1))}
+            if "eval_loss" in metrics:
+                row(0)["eval_loss"] = metrics["eval_loss"]
+            if "eval_acc" in metrics:
+                row(0)["eval_acc"] = metrics["eval_acc"]
+
+        match = FLOWER_AGGREGATE_RE.search(line)
+        if not match:
+            continue
+        metrics = {key: float(value) for key, value in FLOWER_METRIC_RE.findall(match.group(1))}
+        timestamp = parse_ts(line)
+        if "train_loss" in metrics:
+            current_round += 1
+            start_ts = start_ts if start_ts is not None else timestamp
+            row(current_round)["train_loss"] = metrics["train_loss"]
+            if timestamp is not None and start_ts is not None:
+                row(current_round)["elapsed_s"] = round(timestamp - start_ts, 3)
+        if "eval_loss" in metrics or "eval_acc" in metrics:
+            target_round = max(current_round, 1)
+            if "eval_loss" in metrics:
+                row(target_round)["eval_loss"] = metrics["eval_loss"]
+            if "eval_acc" in metrics:
+                row(target_round)["eval_acc"] = metrics["eval_acc"]
+            if timestamp is not None and start_ts is not None:
+                row(target_round)["elapsed_s"] = round(timestamp - start_ts, 3)
+
+    completed_rounds = [
+        number for number, metrics in rounds.items()
+        if number > 0 and ("eval_loss" in metrics or "eval_acc" in metrics)
+    ]
+    complete = (
+        cli_exit_code == 0
+        and configured_rounds is not None
+        and len(completed_rounds) == configured_rounds
+        and completed_rounds == list(range(1, configured_rounds + 1))
+    )
+    elapsed_start_ts = run_start_ts if run_start_ts is not None else start_ts
+    elapsed = (round(exit_ts - elapsed_start_ts, 3)
+               if exit_ts is not None and elapsed_start_ts is not None else None)
+    return {
+        "rounds": [rounds[number] for number in sorted(rounds)],
+        "finished_rounds": configured_rounds if complete else None,
+        "flower_elapsed_s": elapsed,
+        "configured_rounds": configured_rounds,
+        "cli_exit_code": cli_exit_code,
+        "algorithm": algorithm,
+        "proximal_mu": proximal_mu,
+    }
+
+
 METRIC_COLUMNS = ["round", "elapsed_s", "loss_centralized", "accuracy_centralized",
-                  "loss_distributed", "accuracy_distributed", "train_accuracy"]
+                  "loss_distributed", "accuracy_distributed", "train_accuracy", "train_loss",
+                  "eval_loss", "eval_acc"]
 
 
 def write_metrics_csv(rows: list[dict], path: Path) -> None:
@@ -764,11 +866,17 @@ def target_metrics(rows: list[dict], target: float | None) -> dict:
 # --------------------------------------------------------------------------- #
 
 PROM_QUERIES = ["toxiproxy_proxy_sent_bytes_total", "toxiproxy_proxy_received_bytes_total"]
+RABBITMQ_PROM_QUERIES = [
+    "rabbitmq_connection_incoming_bytes_total",
+    "rabbitmq_connection_outgoing_bytes_total",
+]
 
 
-def export_prometheus(base_url: str, start: float, end: float, step_s: int, run_dir: Path) -> str | None:
+def export_prometheus(base_url: str, start: float, end: float, step_s: int, run_dir: Path,
+                      queries: list[str] | None = None) -> str | None:
+    queries = queries or PROM_QUERIES
     rows, errors = [], []
-    for query in PROM_QUERIES:
+    for query in queries:
         params = urllib.parse.urlencode({"query": query, "start": start, "end": end, "step": step_s})
         try:
             with urllib.request.urlopen(f"{base_url}/api/v1/query_range?{params}", timeout=30) as resp:
@@ -785,7 +893,7 @@ def export_prometheus(base_url: str, start: float, end: float, step_s: int, run_
         w.writeheader()
         w.writerows(rows)
     (run_dir / "prometheus_queries.json").write_text(json.dumps({
-        "base_url": base_url, "queries": PROM_QUERIES, "start": start, "end": end, "step_s": step_s,
+        "base_url": base_url, "queries": queries, "start": start, "end": end, "step_s": step_s,
         "units": "bytes (Toxiproxy counters, cumulative)", "errors": errors}, indent=2), encoding="utf8")
     return "; ".join(errors) or None
 
@@ -939,10 +1047,12 @@ def execute_run(cfg: dict, case: dict, run_dir: Path, files: dict[str, Path], ta
                                                    if not (ROOT / cfg["matchfl"]["metadata"]).is_dir() else None)
             status["selection_correct"] = (status["selected_clients"] == status["expected_eligible_clients"]
                                            if status["expected_eligible_clients"] is not None else None)
-        if case["proxy"]["enabled"]:
+        if case["proxy"]["enabled"] or case["system"] == "matchfl":
             host = "localhost" if is_local(primary) else primary["address"]
+            queries = RABBITMQ_PROM_QUERIES if case["system"] == "matchfl" else PROM_QUERIES
             err = export_prometheus(f"http://{host}:{cfg['ports']['prometheus']}", started, finished,
-                                    int(case["proxy"].get("prometheus_step_s", 5)), run_dir)
+                                    int(case["proxy"].get("prometheus_step_s", 5)), run_dir,
+                                    queries=queries)
             if err:
                 status["prometheus_error"] = err
     finally:
