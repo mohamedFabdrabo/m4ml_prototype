@@ -11,7 +11,8 @@ which is executed by the JVM.
   executable alongside its dependencies in `m4ml/app/install/app`.
 
 * It can be started in the ***Server***, ***Client*** or ***Monitor*** mode,
-  examples of usage can be found in `deploy/compose/node_standard.generated.yaml`.
+  examples of usage can be found in
+  `deploy/compose/node-compose/node_standard.generated.yaml`.
 
 * Defining options for the app are the address and port of the message broker as
   well as the path to the respective SPARQL query or RDF graph used by the

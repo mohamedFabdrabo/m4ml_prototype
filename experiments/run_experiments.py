@@ -2,14 +2,15 @@
 """MatchFL evaluation runner.
 
 Turns one experiment condition (or the whole paper matrix) into generated
-Docker Compose files modelled on deploy/compose/*, starts them, waits for the
-Flower run to finish, collects logs/metrics and tears the run down again.
+Docker Compose files modelled on deploy/compose/*. By default, it only prepares
+the run files; pass --run to start them, wait for the Flower run, collect
+logs/metrics and tear the run down again.
 
 Examples:
   python experiments/run_experiments.py --experiment scalability --list
   python experiments/run_experiments.py --dataset mnist --clients 10 \
-      --algorithm fedprox --system flower --dry-run
-  python experiments/run_experiments.py --experiment non_iid --dataset mnist
+      --algorithm fedprox --system flower
+  python experiments/run_experiments.py --experiment non_iid --dataset mnist --run
   python experiments/run_experiments.py --experiment all
 """
 
@@ -19,6 +20,7 @@ import argparse
 import csv
 import json
 import math
+import os
 import random
 import re
 import subprocess
@@ -76,7 +78,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--timeout", type=float, help="minutes per run")
     p.add_argument("--target-accuracy", type=float, help="report rounds/time to this accuracy")
     p.add_argument("--list", action="store_true", help="print the cases and exit")
-    p.add_argument("--dry-run", action="store_true", help="prepare run dirs and Compose files only")
+    execution = p.add_mutually_exclusive_group()
+    execution.add_argument("--run", action="store_true",
+                           help="start generated Compose files (default is generation-only)")
+    execution.add_argument("--dry-run", action="store_true",
+                           help="deprecated; generation-only is now the default")
     return p.parse_args(argv)
 
 
@@ -205,13 +211,25 @@ def is_local(server: dict) -> bool:
     return server.get("context") in (None, "", "default") and not server.get("repo_root")
 
 
-def host_path(server: dict, rel: str) -> str:
-    """Absolute path of a repository file as seen by the Docker CLI for this server."""
-    if Path(rel).is_absolute():
-        return rel
+def compose_relative_path(target: Path, compose_dir: Path) -> str:
+    try:
+        return Path(os.path.relpath(target, compose_dir)).as_posix()
+    except ValueError:
+        return str(target)
+
+
+def host_path(server: dict, rel: str, compose_dir: Path) -> str:
+    """Return a server-side path without embedding this checkout's location."""
+    path = Path(rel)
+    if path.is_absolute():
+        try:
+            rel = path.resolve().relative_to(ROOT).as_posix()
+        except ValueError:
+            return str(path)
     if server.get("repo_root"):
         return str(PurePosixPath(server["repo_root"]) / PurePosixPath(rel))
-    return str((ROOT / rel).resolve())
+    target = (ROOT / rel).resolve()
+    return compose_relative_path(target, compose_dir)
 
 
 def effective_alpha(cfg: dict, case: dict) -> tuple[float | None, str | None]:
@@ -415,15 +433,26 @@ def gpu_reservation(cfg: dict) -> dict:
     return {"devices": [{"driver": "nvidia", "count": "all", "capabilities": ["gpu"]}]}
 
 
+def local_image(image: str, dockerfile: str, compose_dir: Path) -> dict:
+    return {
+        "image": image,
+        "pull_policy": "build",
+        "build": {
+            "context": compose_relative_path(ROOT / "deploy" / "docker", compose_dir),
+            "dockerfile": dockerfile,
+        },
+    }
+
+
 def client_service(cfg: dict, case: dict, server: dict, primary: dict, client_id: int,
-                   same_host: bool) -> dict:
+                   same_host: bool, compose_dir: Path) -> dict:
     res = cfg["resources"]
     ds = cfg["datasets"][case["dataset"]]
     proxied = client_id in case["proxied_clients"]
     ports = cfg["ports"]
-    volumes = [f"{host_path(server, ds['path'])}:{ds['mount']}"]
+    volumes = [f"{host_path(server, ds['path'], compose_dir)}:{ds['mount']}"]
     service = {
-        "image": cfg["image"],
+        **local_image(cfg["image"], "Dockerfile_fedprox", compose_dir),
         "networks": [NETWORK],
         "volumes": volumes,
         "deploy": {"resources": {
@@ -449,8 +478,8 @@ def client_service(cfg: dict, case: dict, server: dict, primary: dict, client_id
         metadata = m4["ineligible_metadata"]
     else:
         metadata = m4["metadata"]
-    volumes += [f"{host_path(server, cfg['app_dir'])}:/opt/japp",
-                f"{host_path(server, metadata)}:/opt/model.ttl"]
+    volumes += [f"{host_path(server, cfg['app_dir'], compose_dir)}:/opt/japp",
+                f"{host_path(server, metadata, compose_dir)}:/opt/model.ttl"]
     if same_host:
         rbmq_host, rbmq_port = ("toxiproxy", 5672) if proxied else ("rabbitmq", 5672)
         service["depends_on"] = ["toxiproxy" if proxied else "rabbitmq"]
@@ -465,7 +494,8 @@ def client_service(cfg: dict, case: dict, server: dict, primary: dict, client_id
     return service
 
 
-def primary_services(cfg: dict, case: dict, server: dict, multi_host: bool, run_dir: Path) -> dict:
+def primary_services(cfg: dict, case: dict, server: dict, multi_host: bool, run_dir: Path,
+                     compose_dir: Path) -> dict:
     """Superlink and, depending on the case, rabbitmq/monitor/toxiproxy/prometheus.
 
     Generated files (pyproject.toml, proxies.json, toxics/*.json) are written to
@@ -480,14 +510,14 @@ def primary_services(cfg: dict, case: dict, server: dict, multi_host: bool, run_
                   "do sleep 1; done; flwr run . remote-deployment --stream; exit 1\"")
 
     superlink = {
-        "image": cfg["image"],
+        **local_image(cfg["image"], "Dockerfile_fedprox", compose_dir),
         "networks": [NETWORK],
         "working_dir": BASELINE_MOUNT,
         "volumes": [
-            f"{host_path(server, cfg['baseline_dir'])}:{BASELINE_MOUNT}",
-            f"{pyproject}:{BASELINE_MOUNT}/pyproject.toml:ro",
-            f"{host_path(server, 'deploy/flower/config.toml')}:/root/.flwr/config.toml",
-            f"{host_path(server, ds['path'])}:{ds['mount']}",
+            f"{host_path(server, cfg['baseline_dir'], compose_dir)}:{BASELINE_MOUNT}",
+            f"../pyproject.toml:{BASELINE_MOUNT}/pyproject.toml:ro",
+            f"{host_path(server, 'deploy/flower/config.toml', compose_dir)}:/root/.flwr/config.toml",
+            f"{host_path(server, ds['path'], compose_dir)}:{ds['mount']}",
         ],
         "deploy": {"resources": {"reservations": {
             "cpus": str(res["server_cpus"]), "memory": str(res["server_memory"]),
@@ -500,19 +530,21 @@ def primary_services(cfg: dict, case: dict, server: dict, multi_host: bool, run_
             superlink["ports"] = [f"{ports['superlink']}:9092"]
     else:
         m4 = cfg["matchfl"]
-        services["rabbitmq"] = {"image": cfg["rabbit_image"], "networks": [NETWORK],
+        services["rabbitmq"] = {**local_image(cfg["rabbit_image"], "Dockerfile_rabbit", compose_dir),
+                                "networks": [NETWORK],
                                 **({"ports": [f"{ports['rabbitmq']}:5672"]} if multi_host else {})}
         services["monitor"] = {
-            "image": cfg["image"], "networks": [NETWORK], "depends_on": ["rabbitmq"],
+            **local_image(cfg["image"], "Dockerfile_fedprox", compose_dir),
+            "networks": [NETWORK], "depends_on": ["rabbitmq"],
             "environment": [f"JAVA_TOOL_OPTIONS={res['java_heap']}"],
-            "volumes": [f"{host_path(server, cfg['app_dir'])}:/opt/japp"],
+            "volumes": [f"{host_path(server, cfg['app_dir'], compose_dir)}:/opt/japp"],
             "command": (f"bash -c \"/opt/japp/bin/app monitor --rbmq-host=rabbitmq "
                         f"--strictness={m4['monitor_strictness']} --max-synonyms={m4['monitor_max_synonyms']}\""),
         }
         superlink["depends_on"] = ["rabbitmq"]
         superlink["environment"] = [f"JAVA_TOOL_OPTIONS={res['java_heap']}"]
-        superlink["volumes"] += [f"{host_path(server, m4['query'])}:/opt/query.rq",
-                                 f"{host_path(server, cfg['app_dir'])}:/opt/japp"]
+        superlink["volumes"] += [f"{host_path(server, m4['query'], compose_dir)}:/opt/query.rq",
+                                 f"{host_path(server, cfg['app_dir'], compose_dir)}:/opt/japp"]
         superlink["command"] = ("bash -c \"/opt/japp/bin/app server --rbmq-host=rabbitmq "
                                 "--query-path=/opt/query.rq; exit 1\"")
     services["superlink"] = superlink
@@ -531,7 +563,7 @@ def primary_services(cfg: dict, case: dict, server: dict, multi_host: bool, run_
         services["toxiproxy"] = {
             "image": "ghcr.io/shopify/toxiproxy:latest", "networks": [NETWORK],
             "depends_on": [upstream.split(":")[0]],
-            "volumes": [f"{proxy_dir / 'proxies.json'}:/config/toxiproxy.json:ro"],
+            "volumes": ["../proxy/proxies.json:/config/toxiproxy.json:ro"],
             "command": ["-proxy-metrics=true", "-runtime-metrics=true", "-host=0.0.0.0",
                         "-config=/config/toxiproxy.json"],
             **({"ports": [f"{ports['proxy']}:{listen_port}"]} if multi_host else {}),
@@ -539,7 +571,7 @@ def primary_services(cfg: dict, case: dict, server: dict, multi_host: bool, run_
         services["toxiproxy_side_car"] = {
             "image": "alpine/curl:8.19.0", "networks": [NETWORK],
             "depends_on": {"toxiproxy": {"condition": "service_started"}},
-            "volumes": [f"{proxy_dir / 'toxics'}:/config/toxics:ro"],
+            "volumes": ["../proxy/toxics:/config/toxics:ro"],
             "entrypoint": (
                 "sh -c \"while ! wget -q --spider http://toxiproxy:8474/version; do sleep 0.5; done; "
                 "for file in /config/toxics/*.json; do [ -f \\\"$$file\\\" ] || continue; "
@@ -548,7 +580,8 @@ def primary_services(cfg: dict, case: dict, server: dict, multi_host: bool, run_
         }
         services["prometheus"] = {
             "image": "prom/prometheus:latest", "networks": [NETWORK], "depends_on": ["toxiproxy"],
-            "volumes": [f"{host_path(server, 'deploy/resources/prometheus.yml')}:/etc/prometheus/prometheus.yml"],
+            "volumes": [f"{host_path(server, 'deploy/resources/prometheus.yml', compose_dir)}:"
+                        "/etc/prometheus/prometheus.yml"],
             "ports": [f"{ports['prometheus']}:9090"],
         }
     return services
@@ -559,11 +592,14 @@ def render_compose_files(cfg: dict, case: dict, project: str, run_dir: Path) -> 
     plan = case["plan"]
     primary = plan[0][0]
     multi_host = len(plan) > 1
+    compose_dir = run_dir / "compose"
     documents = {}
     for index, (server, ids) in enumerate(plan):
-        services = primary_services(cfg, case, server, multi_host, run_dir) if index == 0 else {}
+        services = (primary_services(cfg, case, server, multi_host, run_dir, compose_dir)
+                    if index == 0 else {})
         for cid in ids:
-            services[f"supernode-{cid}"] = client_service(cfg, case, server, primary, cid, same_host=index == 0)
+            services[f"supernode-{cid}"] = client_service(
+                cfg, case, server, primary, cid, same_host=index == 0, compose_dir=compose_dir)
         documents[server["name"]] = {"name": project, "services": services, "networks": {NETWORK: None}}
     return documents
 
@@ -956,9 +992,10 @@ def main(argv: list[str] | None = None) -> int:
         print(yaml.safe_dump({k: case[k] for k in ("dataset", "clients", "algorithm", "system", "partition",
                                                      "resolved_alpha", "straggler_fraction", "rounds",
                                                      "seed", "model", "proxy")}, sort_keys=False).rstrip())
-        if args.dry_run:
-            write_status(run_dir, {"status": "dry_run", "case": case_public(case)})
-            summary.append((case["name"], "dry_run", run_dir))
+        if not args.run:
+            state = "dry_run" if args.dry_run else "prepared"
+            write_status(run_dir, {"status": state, "case": case_public(case)})
+            summary.append((case["name"], state, run_dir))
             continue
         status = execute_run(cfg, case, run_dir, files, args.target_accuracy)
         status["case"] = case_public(case)
@@ -970,8 +1007,12 @@ def main(argv: list[str] | None = None) -> int:
 
     print("\nSummary:")
     for name, state, run_dir in summary:
-        print(f"  {state:<10} {name:<48} {run_dir.relative_to(ROOT)}")
-    return 0 if all(s in ("completed", "dry_run") for _, s, _ in summary) else 1
+        try:
+            display_path = run_dir.relative_to(ROOT)
+        except ValueError:
+            display_path = run_dir
+        print(f"  {state:<10} {name:<48} {display_path}")
+    return 0 if all(s in ("completed", "dry_run", "prepared") for _, s, _ in summary) else 1
 
 
 def case_public(case: dict) -> dict:

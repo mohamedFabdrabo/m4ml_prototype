@@ -211,13 +211,67 @@ def analyze_partitions(partitioner, alpha:float, save_path: str = "", show: bool
     return df
 
 def generate_m4ml_compose(partition_counts:int,superlink_address: str,output_path: str):
+    repo_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+    compose_dir = os.path.dirname(os.path.abspath(output_path))
+    os.makedirs(compose_dir, exist_ok=True)
+
+    def host_path(*parts):
+        return os.path.relpath(os.path.join(repo_dir, *parts), compose_dir).replace(os.sep, "/")
+
     compose = {
         'name': 'flower_standard',
         'services': {
+            'toxiproxy': {
+                'image': 'ghcr.io/shopify/toxiproxy:latest',
+                'container_name': 'toxiproxy',
+                'networks': ['flwr-network'],
+                'depends_on': ['rabbitmq'],
+                'volumes': [
+                    f'{host_path("deploy", "resources", "proxies.json")}:/config/toxiproxy.json'
+                ],
+                'command': [
+                    '-proxy-metrics=true',
+                    '-runtime-metrics=true',
+                    '-host=0.0.0.0',
+                    '-config=/config/toxiproxy.json'
+                ]
+            },
+            'toxiproxy_side_car': {
+                'image': 'alpine/curl:8.19.0',
+                'container_name': 'toxiproxy_side_car',
+                'networks': ['flwr-network'],
+                'depends_on': {
+                    'toxiproxy': {'condition': 'service_started'}
+                },
+                'volumes': [
+                    f'{host_path("deploy", "resources", "toxics.json")}:/config/toxics/toxics.json'
+                ],
+                'entrypoint': [
+                    'sh',
+                    '-c',
+                    'set -eu; while ! wget -q --spider http://toxiproxy:8474/version; '
+                    'do sleep 0.5; done; for file in /config/toxics/*.json; do '
+                    '[ -f "$$file" ] || continue; '
+                    'curl -fsS -X POST http://toxiproxy:8474/proxies/rabbitmq-proxy/toxics '
+                    '-H "Content-Type: application/json" -d "@$$file"; done'
+                ]
+            },
+            'prometheus': {
+                'image': 'prom/prometheus:latest',
+                'container_name': 'prometheus',
+                'depends_on': ['toxiproxy'],
+                'volumes': [
+                    f'{host_path("deploy", "resources", "prometheus.yml")}:/etc/prometheus/prometheus.yml',
+                    f'{host_path("deploy", "compose", "logs", "prometheus")}:/prometheus'
+                ],
+                'ports': ['127.0.0.1:9090:9090'],
+                'command': ['--storage.tsdb.path=/prometheus'],
+                'networks': ['flwr-network']
+            },
             'rabbitmq': {
                 'image': 'rabbit_plug:management',
                 'build': {
-                    'context': '../docker/',
+                    'context': host_path('deploy', 'docker'),
                     'dockerfile': 'Dockerfile_rabbit'
                 },
                 'container_name': 'rabbitmq',
@@ -226,7 +280,7 @@ def generate_m4ml_compose(partition_counts:int,superlink_address: str,output_pat
             'monitor': {
                 'image': 'node:v2.0',
                 'build': {
-                    'context': '../docker/',
+                    'context': host_path('deploy', 'docker'),
                     'dockerfile': 'Dockerfile_node_pytorch_mon'
                 },
                 'container_name': 'monitor',
@@ -234,8 +288,8 @@ def generate_m4ml_compose(partition_counts:int,superlink_address: str,output_pat
                 'depends_on': ['rabbitmq'],
                 'environment': ['JAVA_TOOL_OPTIONS=-Xmx512m'],
                 'volumes': [
-                    '../flower/config.toml:/root/.flwr/config.toml',
-                    '../../app/build/install/app:/opt/japp'
+                    f'{host_path("deploy", "flower", "config.toml")}:/root/.flwr/config.toml',
+                    f'{host_path("app", "build", "install", "app")}:/opt/japp'
                 ],
                 'command': 'bash -c "/opt/japp/bin/app monitor --rbmq-host=rabbitmq --strictness=0.80 --max-synonyms=10"'
             }
@@ -257,12 +311,12 @@ def generate_m4ml_compose(partition_counts:int,superlink_address: str,output_pat
                 'M4ML_LOG_DIR=/var/log/m4ml'
             ],
             'volumes': [
-                '../flower/config.toml:/root/.flwr/config.toml',
-                '../../benchmarks/baselines/quickstart-docker:/quickstart-docker',
-                f'../flower/cifar-10-batches-py/data/test/partition_{min(9, partition_counts - 1)}:/quickstart-docker/partition_eval',
-                '../resources/example_query.rq:/opt/query.rq',
-                '../../app/build/install/app:/opt/japp',
-                './logs:/var/log/m4ml'
+                f'{host_path("deploy", "flower", "config.toml")}:/root/.flwr/config.toml',
+                f'{host_path("benchmarks", "baselines", "quickstart-docker")}:/quickstart-docker',
+                f'{host_path("deploy", "flower", "cifar-10-batches-py", "data", "test", f"partition_{min(9, partition_counts - 1)}")}:/quickstart-docker/partition_eval',
+                f'{host_path("deploy", "resources", "example_query.rq")}:/opt/query.rq',
+                f'{host_path("app", "build", "install", "app")}:/opt/japp',
+                f'{host_path("deploy", "compose", "logs")}:/var/log/m4ml'
             ],
             'deploy': {
                 'resources': {
@@ -284,13 +338,15 @@ def generate_m4ml_compose(partition_counts:int,superlink_address: str,output_pat
         compose['services'][node_name] = {
             'image': 'node:v2.0',
             'networks': ['flwr-network'],
-            'depends_on': ['rabbitmq'],
+            'depends_on': {
+                'toxiproxy_side_car': {'condition': 'service_completed_successfully'}
+            },
             'environment': ['JAVA_TOOL_OPTIONS=-Xmx512m'],
             'volumes': [
-                '../../app/build/install/app:/opt/japp',
-                f'../flower/cifar-10-batches-py/data/train/partition_{i}:/partition_train',
-                f'../flower/cifar-10-batches-py/data/test/partition_{i}:/partition_eval',
-                '../resources/test.ttl:/opt/model.ttl'
+                f'{host_path("app", "build", "install", "app")}:/opt/japp',
+                f'{host_path("deploy", "flower", "cifar-10-batches-py", "data", "train", f"partition_{i}")}:/partition_train',
+                f'{host_path("deploy", "flower", "cifar-10-batches-py", "data", "test", f"partition_{i}")}:/partition_eval',
+                f'{host_path("deploy", "resources", "test.ttl")}:/opt/model.ttl'
             ],
             'deploy': {
                 'resources': {
@@ -307,7 +363,7 @@ def generate_m4ml_compose(partition_counts:int,superlink_address: str,output_pat
                     }
                 }
             },
-            'command': 'bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\\\"flower-supernode --insecure --superlink localhost:9095\\\""'
+            'command': 'bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\\\"flower-supernode --insecure --superlink localhost:9095\\\""'
         }
 
     with open(output_path, 'w') as f:
@@ -520,7 +576,7 @@ def main():
             test_ids = get_partition_ids(args.dest_path, "test")
             if not train_ids or train_ids != test_ids or train_ids != list(range(len(train_ids))):
                 raise ValueError("Train and test partitions must have matching, contiguous partition IDs starting at 0")
-            output_path = args.compose_output or os.path.join(os.path.dirname(__file__), "..", "compose", "node_standard.generated.yaml")
+            output_path = args.compose_output or os.path.join(os.path.dirname(__file__), "..", "compose", "node-compose", "node_standard.generated.yaml")
             generate_m4ml_compose(len(train_ids),args.superlink,output_path)
 
         print("\n✨ Setup complete!")

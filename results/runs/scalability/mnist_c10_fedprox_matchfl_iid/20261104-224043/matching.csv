@@ -1,0 +1,11 @@
+client_id,server,metadata,expected_eligible,proxied
+0,server1,deploy/resources/test.ttl,True,False
+1,server1,deploy/resources/test.ttl,True,False
+2,server1,deploy/resources/test.ttl,True,False
+3,server1,deploy/resources/test.ttl,True,False
+4,server1,deploy/resources/test.ttl,True,False
+5,server1,deploy/resources/test.ttl,True,False
+6,server1,deploy/resources/test.ttl,True,False
+7,server1,deploy/resources/test.ttl,True,False
+8,server1,deploy/resources/test.ttl,True,False
+9,server1,deploy/resources/test.ttl,True,False

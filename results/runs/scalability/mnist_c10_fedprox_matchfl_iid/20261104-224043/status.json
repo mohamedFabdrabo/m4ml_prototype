@@ -1,9 +1,5 @@
 {
-  "status": "invalid",
-  "reason": [
-    "Java app not found at C:\\Users\\mohmoh\\matchFL\\m4ml_prototype\\app\\build\\install\\app (run gradle installDist)",
-    "dataset not found at C:\\Users\\mohmoh\\matchFL\\m4ml_prototype\\benchmarks\\datasets\\my_local_mnist"
-  ],
+  "status": "prepared",
   "case": {
     "experiment": "scalability",
     "dataset": "mnist",

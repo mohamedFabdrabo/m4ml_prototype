@@ -9,24 +9,34 @@ and the runner plan this directory implements.
 
 One script, one config file. It turns a condition into generated Docker
 Compose files (modelled on `deploy/compose/mnist/fedprox_standard.yaml`,
-`fedprox_node.yaml` and `fedbn_standard.yaml`), starts them, waits for the
-Flower run, collects logs and metrics, and removes only that run's Compose
-project.
+`fedprox_node.yaml` and `fedbn_standard.yaml`). By default it only generates
+the run directory and Compose files so they can be transferred and run on
+servers later. Pass `--run` to have the script start them, wait for the Flower
+run, collect logs and metrics, and remove only that run's Compose project.
 
-Requirements: Python 3.10+ with `pyyaml`, Docker Compose v2, the images built
-once per host
-(`docker build -f deploy/docker/Dockerfile_fedprox -t flower_fedprox:v1.0 deploy/docker`,
-`docker build -f deploy/docker/Dockerfile_rabbit -t rabbit_plug:management deploy/docker`),
-the Java app installed (`gradle installDist` -> `app/build/install/app`), and
-the parquet datasets under `benchmarks/datasets/` (see `experiments.yaml`).
-Run the script on the primary server; secondary servers are reached through
-Docker contexts and need the same repository checkout, images and datasets.
+Generation requirements: Python 3.10+ with `pyyaml`, the Java app installed
+(`gradle installDist` -> `app/build/install/app`), and the parquet datasets
+under `benchmarks/datasets/` (see `experiments.yaml`). To use `--run` or start
+the generated Compose files manually, Docker Compose v2 is required. Compose
+builds the Flower and RabbitMQ images from `deploy/docker/Dockerfile_fedprox`
+and `deploy/docker/Dockerfile_rabbit` as part of `up`; no separate image-build
+command is needed. Flower is pinned to `1.39.0` across the generated app
+configuration and Docker images. Recreate existing containers after regenerating
+the Compose files so they use the rebuilt pinned image. Each server needs the
+repository checkout, Java app and datasets.
+
+On PowerShell, run the generated Compose file directly from the repository
+checkout; no `REPO_ROOT` environment variable or separate image build is needed:
+
+```powershell
+docker compose -f results\runs\<experiment>\<case>\<run-id>\compose\server1.yaml up -d
+```
 
 ```powershell
 # show the 164 paper cases and any validation problems, without running
 python experiments\run_experiments.py --experiment all --list
 
-# one condition
+# generate Compose files for one condition (does not contact Docker)
 python experiments\run_experiments.py --experiment scalability --dataset mnist --clients 10 `
   --algorithm fedprox --system matchfl --rounds 100
 
@@ -39,9 +49,35 @@ python experiments\run_experiments.py --dataset mnist --clients 20 --algorithm f
 python experiments\run_experiments.py --experiment non_iid --dataset mnist
 python experiments\run_experiments.py --experiment all
 
-# prepare run dirs and Compose files only
-python experiments\run_experiments.py --experiment stragglers --dry-run
+# opt in to starting containers and running the experiment
+python experiments\run_experiments.py --experiment stragglers --run
 ```
+
+### Collect results from the generated node Compose file
+
+The node Compose file routes client RabbitMQ traffic through Toxiproxy. Its
+Prometheus service is available at `http://127.0.0.1:9090` and stores its
+time-series database under `deploy/compose/logs/prometheus/`. Record the start
+time before bringing the services up, then collect results after training
+finishes but before running `docker compose down`:
+
+```powershell
+$compose = ".\deploy\compose\node-compose\node_standard.generated.yaml"
+$startedAt = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+$runId = Get-Date -Format "yyyyMMdd-HHmmss"
+docker compose -f $compose up -d
+# Wait for "Run finished ..." in the superlink logs.
+python .\experiments\collect_compose_results.py --compose-file $compose `
+  --start-time $startedAt --output "results\runs\manual\$runId"
+docker compose -f $compose down
+```
+
+The collector saves the Compose file and resolved configuration, per-service
+logs, parsed training metrics, a run status, and Toxiproxy sent/received byte
+counters as `prometheus.csv` under the selected output directory.
+`network_summary.json` reports the observed byte-counter deltas per direction
+and proxy. These are byte measurements, not message counts. The Prometheus
+port is bound to localhost only.
 
 All defaults live in [experiments.yaml](experiments.yaml): servers (Docker
 contexts, repo path on each host, routable address of the primary server),
@@ -49,6 +85,23 @@ datasets, per-algorithm hyper-parameters, resources, proxy profile, MatchFL
 query/metadata and the paper matrix. A fully specified
 `--dataset --clients --algorithm --system` runs a single case; otherwise
 `--experiment` expands the matrix and the other options act as filters.
+
+Generated Compose files use paths relative to their location for repository
+assets and image build contexts, instead of embedding the path from the machine
+that generated them. Keep the run directory under
+`results/runs/<experiment>/<case>/<run-id>` in each server's repository
+checkout, and copy the complete run directory if transferring it. For example,
+on Linux:
+
+```sh
+docker compose -f results/runs/<experiment>/<case>/<run-id>/compose/server1.yaml up -d
+```
+
+Generated run artifacts such as `pyproject.toml` and proxy configuration are
+mounted through paths relative to `compose/<server>.yaml`, so keep the run
+directory structure intact when copying it. Explicit absolute paths in the
+configuration that point outside the repository remain absolute and must exist
+at the same path on the server.
 
 How it maps onto the existing setup:
 

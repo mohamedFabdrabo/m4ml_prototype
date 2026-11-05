@@ -17,4 +17,4 @@ fi
     --dest_path "$DEST_PATH" \
     --superlink "superlink" \
     --m4ml \
-    --compose_output "$DEPLOY_DIR/compose/node_standard.generated.yaml"
+    --compose_output "$DEPLOY_DIR/compose/node-compose/node_standard.generated.yaml"

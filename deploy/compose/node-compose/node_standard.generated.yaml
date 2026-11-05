@@ -1,0 +1,373 @@
+name: flower_standard
+services:
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:latest
+    container_name: toxiproxy
+    networks:
+    - flwr-network
+    depends_on:
+    - rabbitmq
+    volumes:
+    - ../../resources/proxies.json:/config/toxiproxy.json
+    command:
+    - -proxy-metrics=true
+    - -runtime-metrics=true
+    - -host=0.0.0.0
+    - -config=/config/toxiproxy.json
+  toxiproxy_side_car:
+    image: alpine/curl:8.19.0
+    container_name: toxiproxy_side_car
+    networks:
+    - flwr-network
+    depends_on:
+      toxiproxy:
+        condition: service_started
+    volumes:
+    - ../../resources/toxics.json:/config/toxics/toxics.json
+    entrypoint:
+    - sh
+    - -c
+    - 'set -eu; while ! wget -q --spider http://toxiproxy:8474/version; do sleep 0.5;
+      done; for file in /config/toxics/*.json; do [ -f "$$file" ] || continue; curl
+      -fsS -X POST http://toxiproxy:8474/proxies/rabbitmq-proxy/toxics -H "Content-Type:
+      application/json" -d "@$$file"; done'
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    depends_on:
+    - toxiproxy
+    volumes:
+    - ../../resources/prometheus.yml:/etc/prometheus/prometheus.yml
+    - ../logs/prometheus:/prometheus
+    ports:
+    - 127.0.0.1:9090:9090
+    command:
+    - --storage.tsdb.path=/prometheus
+    networks:
+    - flwr-network
+  rabbitmq:
+    image: rabbit_plug:management
+    build:
+      context: ../../docker
+      dockerfile: Dockerfile_rabbit
+    container_name: rabbitmq
+    networks:
+    - flwr-network
+  monitor:
+    image: node:v2.0
+    build:
+      context: ../../docker
+      dockerfile: Dockerfile_node_pytorch_mon
+    container_name: monitor
+    networks:
+    - flwr-network
+    depends_on:
+    - rabbitmq
+    environment:
+    - JAVA_TOOL_OPTIONS=-Xmx512m
+    volumes:
+    - ../../flower/config.toml:/root/.flwr/config.toml
+    - ../../../app/build/install/app:/opt/japp
+    command: bash -c "/opt/japp/bin/app monitor --rbmq-host=rabbitmq --strictness=0.80
+      --max-synonyms=10"
+  superlink:
+    image: node:v2.0
+    container_name: superlink
+    depends_on:
+    - rabbitmq
+    networks:
+    - flwr-network
+    environment:
+    - JAVA_TOOL_OPTIONS=-Xmx512m
+    - FLWR_DISABLE_RUNTIME_DEPENDENCY_INSTALLATION=1
+    - M4ML_LOG_DIR=/var/log/m4ml
+    volumes:
+    - ../../flower/config.toml:/root/.flwr/config.toml
+    - ../../../benchmarks/baselines/quickstart-docker:/quickstart-docker
+    - ../../flower/cifar-10-batches-py/data/test/partition_9:/quickstart-docker/partition_eval
+    - ../../resources/example_query.rq:/opt/query.rq
+    - ../../../app/build/install/app:/opt/japp
+    - ../logs:/var/log/m4ml
+    deploy:
+      resources:
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    working_dir: /quickstart-docker
+    command: bash -c "/opt/japp/bin/app server --rbmq-host=rabbitmq --query-path=/opt/query.rq
+      --cmd=\"flower-superlink --insecure --host 0.0.0.0 --port 9093\""
+  super_node_0:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    depends_on:
+      toxiproxy_side_car:
+        condition: service_completed_successfully
+    environment:
+    - JAVA_TOOL_OPTIONS=-Xmx512m
+    volumes:
+    - ../../../app/build/install/app:/opt/japp
+    - ../../flower/cifar-10-batches-py/data/train/partition_0:/partition_train
+    - ../../flower/cifar-10-batches-py/data/test/partition_0:/partition_eval
+    - ../../resources/test.ttl:/opt/model.ttl
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl
+      --cmd=\"flower-supernode --insecure --superlink localhost:9095\""
+  super_node_1:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    depends_on:
+      toxiproxy_side_car:
+        condition: service_completed_successfully
+    environment:
+    - JAVA_TOOL_OPTIONS=-Xmx512m
+    volumes:
+    - ../../../app/build/install/app:/opt/japp
+    - ../../flower/cifar-10-batches-py/data/train/partition_1:/partition_train
+    - ../../flower/cifar-10-batches-py/data/test/partition_1:/partition_eval
+    - ../../resources/test.ttl:/opt/model.ttl
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl
+      --cmd=\"flower-supernode --insecure --superlink localhost:9095\""
+  super_node_2:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    depends_on:
+      toxiproxy_side_car:
+        condition: service_completed_successfully
+    environment:
+    - JAVA_TOOL_OPTIONS=-Xmx512m
+    volumes:
+    - ../../../app/build/install/app:/opt/japp
+    - ../../flower/cifar-10-batches-py/data/train/partition_2:/partition_train
+    - ../../flower/cifar-10-batches-py/data/test/partition_2:/partition_eval
+    - ../../resources/test.ttl:/opt/model.ttl
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl
+      --cmd=\"flower-supernode --insecure --superlink localhost:9095\""
+  super_node_3:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    depends_on:
+      toxiproxy_side_car:
+        condition: service_completed_successfully
+    environment:
+    - JAVA_TOOL_OPTIONS=-Xmx512m
+    volumes:
+    - ../../../app/build/install/app:/opt/japp
+    - ../../flower/cifar-10-batches-py/data/train/partition_3:/partition_train
+    - ../../flower/cifar-10-batches-py/data/test/partition_3:/partition_eval
+    - ../../resources/test.ttl:/opt/model.ttl
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl
+      --cmd=\"flower-supernode --insecure --superlink localhost:9095\""
+  super_node_4:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    depends_on:
+      toxiproxy_side_car:
+        condition: service_completed_successfully
+    environment:
+    - JAVA_TOOL_OPTIONS=-Xmx512m
+    volumes:
+    - ../../../app/build/install/app:/opt/japp
+    - ../../flower/cifar-10-batches-py/data/train/partition_4:/partition_train
+    - ../../flower/cifar-10-batches-py/data/test/partition_4:/partition_eval
+    - ../../resources/test.ttl:/opt/model.ttl
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl
+      --cmd=\"flower-supernode --insecure --superlink localhost:9095\""
+  super_node_5:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    depends_on:
+      toxiproxy_side_car:
+        condition: service_completed_successfully
+    environment:
+    - JAVA_TOOL_OPTIONS=-Xmx512m
+    volumes:
+    - ../../../app/build/install/app:/opt/japp
+    - ../../flower/cifar-10-batches-py/data/train/partition_5:/partition_train
+    - ../../flower/cifar-10-batches-py/data/test/partition_5:/partition_eval
+    - ../../resources/test.ttl:/opt/model.ttl
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl
+      --cmd=\"flower-supernode --insecure --superlink localhost:9095\""
+  super_node_6:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    depends_on:
+      toxiproxy_side_car:
+        condition: service_completed_successfully
+    environment:
+    - JAVA_TOOL_OPTIONS=-Xmx512m
+    volumes:
+    - ../../../app/build/install/app:/opt/japp
+    - ../../flower/cifar-10-batches-py/data/train/partition_6:/partition_train
+    - ../../flower/cifar-10-batches-py/data/test/partition_6:/partition_eval
+    - ../../resources/test.ttl:/opt/model.ttl
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl
+      --cmd=\"flower-supernode --insecure --superlink localhost:9095\""
+  super_node_7:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    depends_on:
+      toxiproxy_side_car:
+        condition: service_completed_successfully
+    environment:
+    - JAVA_TOOL_OPTIONS=-Xmx512m
+    volumes:
+    - ../../../app/build/install/app:/opt/japp
+    - ../../flower/cifar-10-batches-py/data/train/partition_7:/partition_train
+    - ../../flower/cifar-10-batches-py/data/test/partition_7:/partition_eval
+    - ../../resources/test.ttl:/opt/model.ttl
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl
+      --cmd=\"flower-supernode --insecure --superlink localhost:9095\""
+  super_node_8:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    depends_on:
+      toxiproxy_side_car:
+        condition: service_completed_successfully
+    environment:
+    - JAVA_TOOL_OPTIONS=-Xmx512m
+    volumes:
+    - ../../../app/build/install/app:/opt/japp
+    - ../../flower/cifar-10-batches-py/data/train/partition_8:/partition_train
+    - ../../flower/cifar-10-batches-py/data/test/partition_8:/partition_eval
+    - ../../resources/test.ttl:/opt/model.ttl
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl
+      --cmd=\"flower-supernode --insecure --superlink localhost:9095\""
+  super_node_9:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    depends_on:
+      toxiproxy_side_car:
+        condition: service_completed_successfully
+    environment:
+    - JAVA_TOOL_OPTIONS=-Xmx512m
+    volumes:
+    - ../../../app/build/install/app:/opt/japp
+    - ../../flower/cifar-10-batches-py/data/train/partition_9:/partition_train
+    - ../../flower/cifar-10-batches-py/data/test/partition_9:/partition_eval
+    - ../../resources/test.ttl:/opt/model.ttl
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl
+      --cmd=\"flower-supernode --insecure --superlink localhost:9095\""
+networks:
+  flwr-network: null

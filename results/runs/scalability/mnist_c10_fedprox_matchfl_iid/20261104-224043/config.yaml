@@ -1,0 +1,75 @@
+experiment: scalability
+dataset: mnist
+clients: 10
+algorithm: fedprox
+system: matchfl
+partition: iid
+alpha: null
+straggler_fraction: 0.0
+rounds: 100
+seed: 42
+proxy:
+  enabled: false
+name: mnist_c10_fedprox_matchfl_iid
+resolved_alpha: 100.0
+model: LogisticRegression
+proxied_clients: []
+ineligible_clients: []
+servers:
+- name: server1
+  context: default
+  clients:
+  - 0
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  - 6
+  - 7
+  - 8
+  - 9
+settings:
+  datasets:
+    mnist:
+      path: benchmarks/datasets/my_local_mnist
+      mount: /data/mnist
+      hf_path: ylecun/mnist
+      num_unique_labels: 10
+      labels_per_partition: 10
+      preassigned_samples_per_label: 20
+      batch_size: 10
+      val_ratio: 0.1
+      num_classes: 10
+      model:
+        fedprox: LogisticRegression
+        fedbn: FedBNCNN
+  algorithms:
+    fedprox:
+      mu: 1.0
+      local_epochs: 10
+      learning_rate: 0.03
+      fraction_evaluate: 0.0
+      drop_client: false
+  resources:
+    client_cpus: '2.0'
+    client_memory: 2.0G
+    server_cpus: '2.0'
+    server_memory: 2.0G
+    java_heap: -Xmx512m
+    gpu: true
+  matchfl:
+    query: deploy/resources/example_query.rq
+    metadata: deploy/resources/test.ttl
+    ineligible_metadata: null
+    ineligible_fraction: 0.0
+    monitor_strictness: 0.8
+    monitor_max_synonyms: 10
+  partition:
+    mode: iid
+    alpha: 0.5
+    iid_alpha: 100
+    alpha_zero_substitute: null
+  image: flower_fedprox:v1.0
+  app_dir: app/build/install/app
+  baseline_dir: benchmarks/baselines/fedprox

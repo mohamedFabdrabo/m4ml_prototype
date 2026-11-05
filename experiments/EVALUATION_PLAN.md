@@ -147,10 +147,10 @@ responsibilities are:
 7. Stop only the Compose project created for that run.
 8. Save status and artifacts under a unique result directory.
 
-Useful optional flags are `--list` (show cases/counts without running),
-`--dry-run` (show resolved config and generated Compose without starting),
-`--run-name`, and `--timeout`. These are inspection conveniences, not separate
-required tools.
+Useful optional flags are `--list` (show cases/counts without generating),
+`--run` (start the generated Compose deployment; generation-only is the
+default), `--run-name`, and `--timeout`. `--dry-run` may remain as a
+generation-only compatibility alias.
 
 ### Compose templates
 
@@ -237,7 +237,8 @@ Compose files and resolved settings alongside the measurements.
 
 ## Run workflow
 
-For a normal `run` invocation, execute this short sequence:
+For the default generation-only invocation, perform steps 1–5 and save the
+generated files. With `--run`, execute this full sequence:
 
 1. Parse and validate all user inputs.
 2. Expand the selected experiment into cases, if matrix mode is requested.
@@ -248,9 +249,9 @@ For a normal `run` invocation, execute this short sequence:
 7. Run Flower training and capture training/matching/network metrics and logs.
 8. Stop that run's containers and write final status/results.
 
-`--dry-run` should perform steps 1–5 without starting containers. If setup or
-partitioning fails, do not launch Docker. Cleanup must be scoped to the current
-run and must not remove datasets, cached partitions, or previous results.
+Generation-only runs must not invoke Docker. If setup or partitioning fails,
+do not launch Docker. Cleanup must be scoped to the current run and must not
+remove datasets, cached partitions, or previous results.
 
 ## Implementation and execution estimate
 
