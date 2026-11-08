@@ -12,6 +12,9 @@ import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.error import URLError
+from urllib.parse import urlencode
+from urllib.request import urlopen
 
 if __package__:
     from .run_experiments import parse_superlink_log, write_metrics_csv
@@ -54,8 +57,80 @@ def default_output_dir() -> Path:
     return ROOT / "results" / "runs" / "manual" / run_id
 
 
+PROMETHEUS_URL = "http://127.0.0.1:9090"
+PROXY_COUNTERS = {
+    "toxiproxy_proxy_sent_bytes_total": "sent_bytes",
+    "toxiproxy_proxy_received_bytes_total": "received_bytes",
+}
 SIZE_RE = re.compile(r"^\s*([0-9]+(?:\.[0-9]+)?)\s*([KMGTPE]?i?B)\s*$", re.IGNORECASE)
 NETWORK_SERVICES = {"superlink", "rabbitmq", "monitor", "toxiproxy"}
+
+
+def prometheus_request(endpoint: str, params: dict[str, str]) -> list[dict]:
+    url = f"{PROMETHEUS_URL}/api/v1/{endpoint}?{urlencode(params)}"
+    try:
+        with urlopen(url, timeout=30) as response:
+            payload = json.loads(response.read())
+    except (URLError, TimeoutError, json.JSONDecodeError) as exc:
+        raise RuntimeError(f"Prometheus {endpoint} request failed: {exc}") from exc
+    if payload.get("status") != "success":
+        raise RuntimeError(f"Prometheus {endpoint} query failed: {payload.get('error', 'unknown error')}")
+    return payload.get("data", {}).get("result", [])
+
+
+def collect_prometheus_metrics(
+    services: list[str], started_at: float, ended_at: float
+) -> tuple[list[dict], dict]:
+    if "prometheus" not in services:
+        raise RuntimeError("Compose file has no Prometheus service.")
+
+    proxy = "flower-proxy"
+    duration_s = max(1, int(ended_at - started_at) + 1)
+    step_s = 5
+    rows = []
+    summary = {
+        "source": "Prometheus Toxiproxy counters",
+        "proxy": proxy,
+        "scope": "Flower SuperNodes and SuperLink",
+        "units": "bytes",
+        "interval_start_utc": datetime.fromtimestamp(started_at, timezone.utc).isoformat(),
+        "interval_end_utc": datetime.fromtimestamp(ended_at, timezone.utc).isoformat(),
+        "method": "Prometheus increase() over the run interval; directional counters reported separately",
+    }
+
+    for metric, direction in PROXY_COUNTERS.items():
+        selector = f'{metric}{{proxy="{proxy}"}}'
+        series_list = prometheus_request("query_range", {
+            "query": selector,
+            "start": f"{started_at:.3f}",
+            "end": f"{ended_at:.3f}",
+            "step": f"{step_s}s",
+        })
+        matching_series = [
+            series for series in series_list
+            if series.get("metric", {}).get("proxy") == proxy
+        ]
+        if not matching_series:
+            raise RuntimeError(f"Prometheus returned no {metric} series for proxy {proxy}.")
+        for series in matching_series:
+            labels = series.get("metric", {})
+            for timestamp, value in series.get("values", []):
+                rows.append({
+                    "timestamp": timestamp,
+                    "metric": metric,
+                    "labels": json.dumps(labels, sort_keys=True),
+                    "value_bytes": value,
+                })
+
+        increased = prometheus_request("query", {
+            "query": f"sum(increase({selector}[{duration_s}s]))",
+            "time": f"{ended_at:.3f}",
+        })
+        if not increased:
+            raise RuntimeError(f"Prometheus could not calculate {metric} increase for proxy {proxy}.")
+        summary[direction] = round(sum(float(item["value"][1]) for item in increased))
+
+    return rows, summary
 
 
 def parse_byte_size(value: str) -> int:
@@ -86,7 +161,9 @@ def parse_docker_stats(text: str, service: str) -> list[dict]:
     return records
 
 
-def collect_container_network_metrics(compose_file: Path, services: list[str]) -> list[dict]:
+def collect_container_network_metrics(
+    compose_file: Path, services: list[str]
+) -> tuple[list[dict], list[str]]:
     traffic_services = [
         service for service in services
         if service in NETWORK_SERVICES
@@ -94,10 +171,11 @@ def collect_container_network_metrics(compose_file: Path, services: list[str]) -
     ]
     records = []
     errors = []
+    skipped_services = []
     for service in traffic_services:
         ids = compose(compose_file, "ps", "-q", service, check=False).stdout.split()
         if not ids:
-            errors.append(f"No running container found for traffic service {service}.")
+            skipped_services.append(service)
             continue
         result = subprocess.run(
             ["docker", "stats", "--no-stream", "--format", "{{.Name}}\t{{.NetIO}}", *ids],
@@ -116,11 +194,14 @@ def collect_container_network_metrics(compose_file: Path, services: list[str]) -
     if errors:
         raise RuntimeError("; ".join(errors))
     if not records:
-        raise RuntimeError("Compose file has no recognized Flower/M4ML traffic services.")
-    return records
+        detail = f" No running containers for: {', '.join(skipped_services)}." if skipped_services else ""
+        raise RuntimeError(f"No network stats collected from recognized Flower/M4ML traffic services.{detail}")
+    return records, skipped_services
 
 
-def summarize_container_network_metrics(records: list[dict]) -> dict:
+def summarize_container_network_metrics(
+    records: list[dict], skipped_services: list[str] | None = None
+) -> dict:
     received = sum(record["received_bytes"] for record in records)
     sent = sum(record["sent_bytes"] for record in records)
     return {
@@ -131,6 +212,7 @@ def summarize_container_network_metrics(records: list[dict]) -> dict:
         "outgoing_bytes": sent,
         "total_bytes": sent,
         "containers": records,
+        "skipped_services": skipped_services or [],
     }
 
 
@@ -168,23 +250,49 @@ def collect(compose_file: Path, output_dir: Path, started_at: float) -> int:
         )
 
     ended_at = time.time()
-    traffic_metrics_status = "collected"
-    try:
-        network_metrics = collect_container_network_metrics(compose_file, services)
-    except RuntimeError as exc:
-        errors.append(f"Container traffic metrics unavailable: {exc}")
-        traffic_metrics_status = "unavailable"
-    else:
-        (output_dir / "network_summary.json").write_text(
-            json.dumps(summarize_container_network_metrics(network_metrics), indent=2),
-            encoding="utf-8",
-        )
-        with (output_dir / "network_stats.csv").open("w", newline="", encoding="utf-8") as fh:
-            writer = csv.DictWriter(
-                fh, fieldnames=["service", "container", "received_bytes", "sent_bytes"]
+    compose_text = compose_file.read_text(encoding="utf-8")
+    if "prometheus_flower.yml" in compose_text:
+        try:
+            prometheus_rows, communication_summary = collect_prometheus_metrics(
+                services, started_at, ended_at
             )
-            writer.writeheader()
-            writer.writerows(network_metrics)
+        except RuntimeError as exc:
+            errors.append(f"Prometheus Flower communication metrics unavailable: {exc}")
+            traffic_metrics_status = "unavailable"
+        else:
+            traffic_metrics_status = "collected"
+            (output_dir / "communication_summary.json").write_text(
+                json.dumps(communication_summary, indent=2), encoding="utf-8"
+            )
+            with (output_dir / "prometheus.csv").open("w", newline="", encoding="utf-8") as fh:
+                writer = csv.DictWriter(
+                    fh, fieldnames=["timestamp", "metric", "labels", "value_bytes"]
+                )
+                writer.writeheader()
+                writer.writerows(prometheus_rows)
+    else:
+        traffic_metrics_status = "collected"
+        try:
+            network_metrics, skipped_services = collect_container_network_metrics(
+                compose_file, services
+            )
+        except RuntimeError as exc:
+            errors.append(f"Container traffic metrics unavailable: {exc}")
+            traffic_metrics_status = "unavailable"
+        else:
+            (output_dir / "network_summary.json").write_text(
+                json.dumps(
+                    summarize_container_network_metrics(network_metrics, skipped_services),
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
+            with (output_dir / "network_stats.csv").open("w", newline="", encoding="utf-8") as fh:
+                writer = csv.DictWriter(
+                    fh, fieldnames=["service", "container", "received_bytes", "sent_bytes"]
+                )
+                writer.writeheader()
+                writer.writerows(network_metrics)
 
     status = {
         "status": "collected" if not errors else "partial",

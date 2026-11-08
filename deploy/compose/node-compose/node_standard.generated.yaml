@@ -23,7 +23,7 @@ services:
       toxiproxy:
         condition: service_started
     volumes:
-    - ../../resources/toxics.json:/config/toxics/toxics.json
+    - ${TOXICS_PROFILE_DIR:-../../resources/toxic_profiles/default}:/config/toxics:ro
     entrypoint:
     - sh
     - -c

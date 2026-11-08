@@ -25,8 +25,8 @@ Files directly in this directory:
 | `fedrep_standard.yaml` | Standard Flower deployment for the FedRep baseline. |
 | `flower_standard.yaml` | Standard Flower deployment, without the M4ML-generated node topology. |
 | `flower_standard.generated.yaml` | Generated Flower-only CIFAR deployment with a SuperLink and one SuperNode per existing data partition. |
-| `flower-compose/flower_fedprox_noise.yaml` | Flower-only FedProx run with the node topology's service names and shared result collector. |
-| `flower-compose/flower_fedavg_noise.yaml` | Matching Flower-only FedAvg comparison run. |
+| `flower-compose/flower_fedprox_noise.yaml` | Hand-maintained Flower-only FedProx run with pass-through Toxiproxy and Flower-proxy metrics. |
+| `flower-compose/flower_fedavg_noise.yaml` | Matching Flower-only FedAvg comparison run with the same proxy and metrics setup. |
 | `moon_standard.yaml` | Compose definition for the MOON experiment, including its server and replicated client service. |
 | `node_standard.yaml` | Standard M4ML node deployment definition. |
 | `node_test.yaml` | Test-oriented node deployment definition. |
@@ -40,30 +40,48 @@ Both files append across runs and are excluded from Git. To follow the concise
 training log from PowerShell, run
 `Get-Content .\deploy\compose\logs\training.log -Tail 60 -Wait`.
 
-Generate the Flower-only comparison deployments from the same partitions with:
+The Flower-only comparison Compose files are maintained directly and should
+not be regenerated with `deploy/flower/partition.py`. Both route their
+SuperNodes through the same unimpeded Toxiproxy hop (`toxiproxy:9092` to
+`superlink:9092`) and scrape only the `flower-proxy` series from Toxiproxy.
+Prometheus remains available on `localhost:9090` whether or not a toxic profile
+is selected. The `toxiproxy_side_car` loads every `*.json` file in the selected
+profile directory; the default profile for these Flower files is `none`.
+Select another directory without editing Compose, for example:
 
 ```bash
-python3 deploy/flower/partition.py --dest_path deploy/flower/cifar-10-batches-py \
-  --superlink superlink --flower --flower-algorithm FedProx \
-  --flower_output deploy/compose/flower-compose/flower_fedprox_noise.yaml
-python3 deploy/flower/partition.py --dest_path deploy/flower/cifar-10-batches-py \
-  --superlink superlink --flower --flower-algorithm FedAvg \
-  --flower_output deploy/compose/flower-compose/flower_fedavg_noise.yaml
+TOXICS_PROFILE_DIR=../../resources/toxic_extra \
+  docker compose -f deploy/compose/flower-compose/flower_fedavg_noise.yaml up
+```
+
+Paths in `TOXICS_PROFILE_DIR` are resolved relative to the Compose file. Put
+one Toxiproxy toxic JSON object per file in the directory. Use
+`deploy/resources/toxic_profiles/none` to keep the proxy and its Prometheus
+traffic metrics but apply no impairment. The generated M4ML Compose file
+defaults to `deploy/resources/toxic_profiles/default`; the same environment
+variable can select a different profile there.
+
+The mounted `proxies.json` passed to Toxiproxy's `-config` option defines proxy
+listeners and upstreams. Toxic JSON files are not that startup config: the
+sidecar posts them to the Toxiproxy API after startup.
+They use the same service names as the M4ML node Compose file and emit the
+completion marker expected by `run_and_collect.sh`. FedProx uses a client-side
+proximal term with `mu=1.0`; FedAvg uses `mu=0.0`. Both use the shared number
+of server rounds in `quickstart-docker/pyproject.toml`. The image requires
+NVIDIA GPU support because the quickstart-docker training handler exits when
+CUDA is unavailable. The Flower Compose files reuse `node:v2.0`; build it
+once with `docker compose -f
+deploy/compose/node-compose/node_standard.generated.yaml build monitor` if it
+is not available locally.
+
+Run either comparison with:
+
+```bash
 sudo -E bash experiments/run_and_collect.sh \
   --compose-file deploy/compose/flower-compose/flower_fedprox_noise.yaml
 sudo -E bash experiments/run_and_collect.sh \
   --compose-file deploy/compose/flower-compose/flower_fedavg_noise.yaml
 ```
-
-The generated files retain the Flower-only SuperLink/SuperNode topology, use
-the same service names as the M4ML node Compose file, and emit the completion
-marker expected by `run_and_collect.sh`. FedProx uses a client-side proximal
-term with `mu=1.0`; FedAvg uses `mu=0.0`. Both use the shared number of server
-rounds in `quickstart-docker/pyproject.toml`. The image requires NVIDIA GPU
-support because the quickstart-docker training handler exits when CUDA is
-unavailable. The Flower Compose files reuse `node:v2.0`; build it once with
-`docker compose -f deploy/compose/node-compose/node_standard.generated.yaml
-build monitor` if it is not available locally.
 
 These M4ML SuperLink services also set
 `FLWR_DISABLE_RUNTIME_DEPENDENCY_INSTALLATION=1`. The Flower app's pinned
@@ -118,6 +136,25 @@ mounted by generated or hand-authored Compose deployments.
 | `config.toml` | Flower remote-deployment configuration, including the server address and insecure connection setting. |
 | `partition.py` | Partitions dataset splits, reports/plots partition label distributions, and generates Flower or M4ML Compose YAML. Its `--partition` and `--splits` modes create data partitions; `--flower` and `--m4ml` modes generate Compose files. |
 
+To partition CIFAR-100 or MNIST with the same Dirichlet alpha for train and
+test, run `partition.py --partition --dataset <cifar100|mnist> --clients N
+--alpha A --output-dir PATH`. If `--data-path` is omitted, the script downloads
+the dataset from Hugging Face; otherwise, it accepts a local NPZ in the
+existing `cifar10_complete.npz` schema, a saved Hugging Face dataset directory,
+or a torchvision dataset root. For example:
+
+```bash
+python deploy/flower/partition.py --partition --dataset mnist \
+  --clients 10 --alpha 0.5 --output-dir ./mnist-partitions
+```
+
+Partitions are written under `PATH/data/train/partition_N` and
+`PATH/data/test/partition_N`, with distribution reports alongside them.
+In the generated node Compose setup, the SuperLink mounts the complete
+`data/test` directory for evaluation; the quickstart server combines its
+`partition_N` datasets, while each SuperNode continues to mount only its own
+test partition.
+
 #### `deploy/flower/cifar-10-batches-py/data/`
 
 Contains separate `train/` and `test/` partition trees. Each has
@@ -136,10 +173,12 @@ Configuration and test data mounted into deployments:
 | File | Purpose |
 | --- | --- |
 | `example_query.rq` | Example SPARQL query mounted into an M4ML server container. |
-| `prometheus.yml` | Prometheus scrape configuration for the Toxiproxy metrics endpoint. |
+| `prometheus.yml` | Legacy Prometheus scrape configuration for existing deployments. |
+| `prometheus_flower.yml` | Flower-only scrape configuration, retaining only Flower-proxy metrics. |
+| `flower_proxy.json` | Toxiproxy pass-through proxy definition for the Flower SuperLink channel. |
 | `proxies.json` | Toxiproxy proxy definitions, including the RabbitMQ and Flower traffic paths. |
 | `test.ttl` | Example RDF model/data mounted into M4ML node containers. |
-| `toxics.json` | Default Toxiproxy fault-injection definition submitted by the sidecar in applicable Compose configurations. |
+| `toxics.json` | Legacy Toxiproxy fault-injection definition used by older Compose configurations. |
 
 #### `deploy/resources/toxic_extra/`
 

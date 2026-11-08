@@ -1,0 +1,8 @@
+[
+  {
+    "name": "flower-proxy",
+    "listen": "0.0.0.0:9092",
+    "upstream": "superlink:9092",
+    "enabled": true
+  }
+]

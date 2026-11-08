@@ -1,5 +1,48 @@
 name: flower_fedavg_noise
 services:
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:latest
+    networks:
+    - flwr-network
+    depends_on:
+      superlink:
+        condition: service_healthy
+    volumes:
+    - ../../resources/flower_proxy.json:/config/toxiproxy.json
+    command:
+    - -proxy-metrics=true
+    - -runtime-metrics=true
+    - -host=0.0.0.0
+    - -config=/config/toxiproxy.json
+  toxiproxy_side_car:
+    image: alpine/curl:8.19.0
+    networks:
+    - flwr-network
+    depends_on:
+      toxiproxy:
+        condition: service_started
+    volumes:
+    - ${TOXICS_PROFILE_DIR:-../../resources/toxic_profiles/none}:/config/toxics:ro
+    entrypoint:
+    - sh
+    - -c
+    - 'set -eu; while ! wget -q --spider http://toxiproxy:8474/version; do sleep 0.5;
+      done; for file in /config/toxics/*.json; do [ -f "$$file" ] || continue; curl
+      -fsS -X POST http://toxiproxy:8474/proxies/flower-proxy/toxics -H "Content-Type:
+      application/json" -d "@$$file"; done'
+  prometheus:
+    image: prom/prometheus:latest
+    networks:
+    - flwr-network
+    depends_on:
+      toxiproxy:
+        condition: service_started
+    volumes:
+    - ../../resources/prometheus_flower.yml:/etc/prometheus/prometheus.yml
+    ports:
+    - 127.0.0.1:9090:9090
+    command:
+    - --config.file=/etc/prometheus/prometheus.yml
   superlink:
     image: node:v2.0
     networks:
@@ -61,10 +104,10 @@ services:
             count: all
             capabilities:
             - gpu
-    command: flower-supernode --insecure --superlink superlink:9092
+    command: flower-supernode --insecure --superlink toxiproxy:9092
     depends_on:
-      superlink:
-        condition: service_healthy
+      toxiproxy:
+        condition: service_started
   super_node_1:
     image: node:v2.0
     networks:
@@ -83,10 +126,10 @@ services:
             count: all
             capabilities:
             - gpu
-    command: flower-supernode --insecure --superlink superlink:9092
+    command: flower-supernode --insecure --superlink toxiproxy:9092
     depends_on:
-      superlink:
-        condition: service_healthy
+      toxiproxy:
+        condition: service_started
   super_node_2:
     image: node:v2.0
     networks:
@@ -105,10 +148,10 @@ services:
             count: all
             capabilities:
             - gpu
-    command: flower-supernode --insecure --superlink superlink:9092
+    command: flower-supernode --insecure --superlink toxiproxy:9092
     depends_on:
-      superlink:
-        condition: service_healthy
+      toxiproxy:
+        condition: service_started
   super_node_3:
     image: node:v2.0
     networks:
@@ -127,10 +170,10 @@ services:
             count: all
             capabilities:
             - gpu
-    command: flower-supernode --insecure --superlink superlink:9092
+    command: flower-supernode --insecure --superlink toxiproxy:9092
     depends_on:
-      superlink:
-        condition: service_healthy
+      toxiproxy:
+        condition: service_started
   super_node_4:
     image: node:v2.0
     networks:
@@ -149,10 +192,10 @@ services:
             count: all
             capabilities:
             - gpu
-    command: flower-supernode --insecure --superlink superlink:9092
+    command: flower-supernode --insecure --superlink toxiproxy:9092
     depends_on:
-      superlink:
-        condition: service_healthy
+      toxiproxy:
+        condition: service_started
   super_node_5:
     image: node:v2.0
     networks:
@@ -171,10 +214,10 @@ services:
             count: all
             capabilities:
             - gpu
-    command: flower-supernode --insecure --superlink superlink:9092
+    command: flower-supernode --insecure --superlink toxiproxy:9092
     depends_on:
-      superlink:
-        condition: service_healthy
+      toxiproxy:
+        condition: service_started
   super_node_6:
     image: node:v2.0
     networks:
@@ -193,10 +236,10 @@ services:
             count: all
             capabilities:
             - gpu
-    command: flower-supernode --insecure --superlink superlink:9092
+    command: flower-supernode --insecure --superlink toxiproxy:9092
     depends_on:
-      superlink:
-        condition: service_healthy
+      toxiproxy:
+        condition: service_started
   super_node_7:
     image: node:v2.0
     networks:
@@ -215,10 +258,10 @@ services:
             count: all
             capabilities:
             - gpu
-    command: flower-supernode --insecure --superlink superlink:9092
+    command: flower-supernode --insecure --superlink toxiproxy:9092
     depends_on:
-      superlink:
-        condition: service_healthy
+      toxiproxy:
+        condition: service_started
   super_node_8:
     image: node:v2.0
     networks:
@@ -237,10 +280,10 @@ services:
             count: all
             capabilities:
             - gpu
-    command: flower-supernode --insecure --superlink superlink:9092
+    command: flower-supernode --insecure --superlink toxiproxy:9092
     depends_on:
-      superlink:
-        condition: service_healthy
+      toxiproxy:
+        condition: service_started
   super_node_9:
     image: node:v2.0
     networks:
@@ -259,9 +302,9 @@ services:
             count: all
             capabilities:
             - gpu
-    command: flower-supernode --insecure --superlink superlink:9092
+    command: flower-supernode --insecure --superlink toxiproxy:9092
     depends_on:
-      superlink:
-        condition: service_healthy
+      toxiproxy:
+        condition: service_started
 networks:
   flwr-network: null

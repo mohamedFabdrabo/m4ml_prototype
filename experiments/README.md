@@ -88,14 +88,22 @@ returns ownership of that run's output directory to the invoking user. Set
 it collects partial logs before removing the containers.
 
 The collector saves the Compose file and resolved configuration, per-service
-logs, parsed training/evaluation metrics, and a run status. It reads Docker
-network counters for the Flower/M4ML traffic containers, writes per-container
-counts to `network_stats.csv`, and summarizes them in `network_summary.json`.
-`total_bytes` is the sum of those containers' outbound bytes; it counts network
-egress (including protocol/control traffic), not just model payload. Toxiproxy
-and Prometheus are not required for this measurement. Flower FedAvg and FedProx
-variants use identical topology and share the baseline training-round setting;
-the FedProx variant sets `M4ML_PROXIMAL_MU=1.0`, while FedAvg sets it to `0.0`.
+logs, parsed training/evaluation metrics, and a run status. It exports the
+Flower-only Compose runs export the Flower Toxiproxy time series to
+`prometheus.csv` and record separate sent/received byte increases in
+`communication_summary.json`. The default node-standard run keeps its existing
+Docker network-stat collection in `network_stats.csv` and
+`network_summary.json`; it is not interpreted as Flower-proxy metrics or as a
+client/server-only comparison. In particular, the generated MatchFL proxy path
+is not a measurement of its Flower server/client channel. Services that have
+already exited when collection begins (such as the completed SuperLink) are
+listed in `network_summary.json` under `skipped_services`; their Docker
+network stats are unavailable. Flower proxy metrics are directional counters,
+not a paper-reported total-bytes metric, and include protocol/control traffic
+as well as payload.
+Flower FedAvg and FedProx variants use identical topology and share the
+baseline training-round setting; the FedProx variant sets
+`M4ML_PROXIMAL_MU=1.0`, while FedAvg sets it to `0.0`.
 A run is marked complete only when the Flower CLI exits successfully and
 evaluation results exist for every configured round.
 

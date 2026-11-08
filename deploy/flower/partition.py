@@ -2,21 +2,162 @@ import argparse
 import os
 import random
 import shutil
+from pathlib import Path
+
 import yaml
-import argparse
 
 IMAGE_VERSION = "node:v2.0"
 
-def load_local_data(data,instances: str,labels: str,features):
+
+def load_local_data(data, instances: str, labels: str, features):
     """Load local .npz file and return a dictionary compatible with Hugging Face."""
     train_dict = {
         "data": data[instances],
         "label": data[labels]
     }
     from datasets import Dataset
-    return Dataset.from_dict(train_dict,features=features)
+    return Dataset.from_dict(train_dict, features=features)
 
-def get_partitioner(dataset, type: str = "dirichlet", alpha: float = 0.1,num_partitions: int = 5, **kwargs):
+
+def _to_flower_dataset(dataset, image_column: str, label_column: str, label_names=None):
+    """Normalize an image dataset to the data/label schema used by clients."""
+    from datasets import ClassLabel, Image
+
+    label_feature = dataset.features[label_column]
+    if label_names is None and hasattr(label_feature, "names"):
+        label_names = label_feature.names
+    if not label_names:
+        label_names = sorted({str(value) for value in dataset[label_column]})
+
+    selected = dataset.select_columns([image_column, label_column])
+    if image_column != "data":
+        selected = selected.rename_column(image_column, "data")
+    if label_column != "label":
+        selected = selected.rename_column(label_column, "label")
+    selected = selected.cast_column("data", Image())
+    selected = selected.cast_column("label", ClassLabel(names=list(label_names)))
+    return selected
+
+
+def _load_npz_datasets(file_path: str):
+    import numpy as np
+    from datasets import ClassLabel, Features, Image
+
+    data = np.load(file_path, allow_pickle=True)
+    features = Features({
+        "data": Image(),
+        "label": ClassLabel(names=data["label_names"].tolist())
+    })
+    train = load_local_data(data, "train_images", "train_labels", features)
+    test = load_local_data(data, "test_images", "test_labels", features)
+    return train, test
+
+
+def _load_torchvision_datasets(dataset_name: str, root: str):
+    from datasets import ClassLabel, Features, Image, Dataset
+
+    try:
+        from torchvision import datasets as vision_datasets
+    except ImportError as exc:
+        raise RuntimeError(
+            "Loading a local torchvision dataset requires torchvision. "
+            "Install the project's image-data dependencies or use an NPZ/"
+            "Hugging Face dataset directory."
+        ) from exc
+
+    dataset_classes = {
+        "cifar100": vision_datasets.CIFAR100,
+        "mnist": vision_datasets.MNIST,
+    }
+    dataset_class = dataset_classes[dataset_name]
+    splits = []
+    for train_split in (True, False):
+        source = dataset_class(root=root, train=train_split, download=False)
+        images = source.data
+        targets = source.targets
+        if hasattr(images, "numpy"):
+            images = images.numpy()
+        if hasattr(targets, "tolist"):
+            targets = targets.tolist()
+        features = Features({
+            "data": Image(),
+            "label": ClassLabel(names=[str(i) for i in range(len(source.classes))])
+        })
+        splits.append(Dataset.from_dict(
+            {"data": images, "label": targets},
+            features=features,
+        ))
+    return tuple(splits)
+
+
+def load_image_datasets(dataset_name: str, data_path: str | None = None):
+    """Load CIFAR-100 or MNIST from disk or download it from Hugging Face."""
+    if data_path:
+        path = Path(data_path).expanduser()
+        if not path.exists():
+            raise FileNotFoundError(f"Dataset path does not exist: {path}")
+        if path.is_file() and path.suffix.lower() == ".npz":
+            return _load_npz_datasets(str(path))
+        if path.is_dir() and (
+            (path / "dataset_dict.json").is_file()
+            or (
+                (path / "train" / "state.json").is_file()
+                and (path / "test" / "state.json").is_file()
+            )
+        ):
+            from datasets import DatasetDict, load_from_disk
+
+            disk_dataset = load_from_disk(str(path))
+            if not isinstance(disk_dataset, DatasetDict) or not {
+                "train", "test"
+            }.issubset(disk_dataset):
+                raise ValueError(
+                    "A saved Hugging Face dataset directory must contain "
+                    "'train' and 'test' splits."
+                )
+            train_set, test_set = disk_dataset["train"], disk_dataset["test"]
+            columns = set(train_set.column_names)
+            image_column = next(
+                (name for name in ("image", "img", "data") if name in columns),
+                None,
+            )
+            label_column = next(
+                (name for name in ("label", "fine_label", "labels") if name in columns),
+                None,
+            )
+            if image_column is None or label_column is None:
+                raise ValueError(
+                    "Saved dataset splits must include an image column "
+                    "('image', 'img', or 'data') and a label column."
+                )
+            return (
+                _to_flower_dataset(train_set, image_column, label_column),
+                _to_flower_dataset(test_set, image_column, label_column),
+            )
+        return _load_torchvision_datasets(dataset_name, str(path))
+
+    from datasets import load_dataset
+
+    dataset_ids = {
+        "cifar100": ("uoft-cs/cifar100", "img", "fine_label"),
+        "mnist": ("ylecun/mnist", "image", "label"),
+    }
+    dataset_id, image_column, label_column = dataset_ids[dataset_name]
+    dataset = load_dataset(dataset_id)
+    return (
+        _to_flower_dataset(dataset["train"], image_column, label_column),
+        _to_flower_dataset(dataset["test"], image_column, label_column),
+    )
+
+
+def get_partitioner(
+    dataset,
+    type: str = "dirichlet",
+    alpha: float = 0.1,
+    num_partitions: int = 5,
+    seed: int | None = None,
+    **kwargs
+):
     """
     Creates and returns a partitioner assigned to the provided dataset.
 
@@ -33,7 +174,7 @@ def get_partitioner(dataset, type: str = "dirichlet", alpha: float = 0.1,num_par
             partition_by="label",
             alpha=alpha,
             self_balancing=True,
-            seed=random.randint(0,10000),
+            seed=seed if seed is not None else random.randint(0, 10000),
             shuffle=True
         )
     else:
@@ -44,6 +185,7 @@ def get_partitioner(dataset, type: str = "dirichlet", alpha: float = 0.1,num_par
     return partitioner
 
 def prepare_partitions(partitioner,path_to_dict: str):
+    ensure_directory(path_to_dict)
     for i in range(partitioner.num_partitions):
         partition_path = os.path.join(path_to_dict,f"partition_{i}")
         if not os.path.exists(partition_path):
@@ -51,6 +193,7 @@ def prepare_partitions(partitioner,path_to_dict: str):
             partition.save_to_disk(partition_path)
 
 def make_partitions(partitioner,path_to_dict: str):
+    ensure_directory(path_to_dict)
     count = 0
     for pt in partitioner:
         for i in range(pt.num_partitions):
@@ -60,10 +203,16 @@ def make_partitions(partitioner,path_to_dict: str):
                 partition = pt.load_partition(i)
                 partition.save_to_disk(partition_path)
 
+def ensure_directory(path: str):
+    os.makedirs(path, exist_ok=True)
+
+def ensure_output_directory(output_path: str):
+    ensure_directory(os.path.dirname(os.path.abspath(output_path)))
+
 def clear_and_make_dir(path:str):
     if os.path.exists(path):
         shutil.rmtree(path)
-    os.makedirs(path)
+    ensure_directory(path)
 
 def create_splits(file_path:str,dest_path:str,outer_partitions:int,inner_partitions:int, proportion:float,evenness:float,unevenness:float,labels):
     import numpy as np
@@ -109,41 +258,54 @@ def create_splits(file_path:str,dest_path:str,outer_partitions:int,inner_partiti
         dt_ex.save_to_disk(os.path.join(test_dir,"server"))
 
 
-def create_partitions(file_path:str,dest_path:str,partition_counts:int, alpha_train:float,alpha_test:float,labels):
-    import numpy as np
-    from datasets import Features, Image, ClassLabel
-    data = np.load(file_path,allow_pickle=True)
+def create_partitions(
+    file_path: str | None,
+    dest_path: str,
+    partition_counts: int,
+    alpha_train: float,
+    alpha_test: float,
+    labels,
+    dataset_name: str | None = None,
+    seed: int = 42,
+):
+    if partition_counts < 1:
+        raise ValueError("The number of clients must be at least 1.")
+    if alpha_train <= 0 or alpha_test <= 0:
+        raise ValueError("Dirichlet alpha values must be greater than 0.")
+    if dataset_name is None:
+        if not file_path or not str(file_path).lower().endswith(".npz"):
+            raise ValueError(
+                "Choose a dataset with --dataset when the input is not an NPZ file."
+            )
+        train_set, test_set = _load_npz_datasets(file_path)
+    else:
+        train_set, test_set = load_image_datasets(dataset_name, file_path)
 
-    features = Features({
-        "data": Image(),
-        "label": ClassLabel(names=data["label_names"].tolist())
-    })
-
-    base_dir = os.path.join(dest_path,"data")
+    base_dir = os.path.join(dest_path, "data")
     train_dir = os.path.join(base_dir, "train")
     test_dir = os.path.join(base_dir, "test")
 
     clear_and_make_dir(train_dir)
     clear_and_make_dir(test_dir)
 
-    # 2. Process Training Data
-    dt_train = load_local_data(
-        data, "train_images", "train_labels", features
+    train_partitioner = get_partitioner(
+        train_set, alpha=alpha_train, num_partitions=partition_counts, seed=seed
     )
-    pt_train = get_partitioner(dt_train, alpha=alpha_train, num_partitions=partition_counts)
-    prepare_partitions(pt_train, train_dir)
-    analyze_partitions(pt_train,alpha_train,save_path=os.path.join(train_dir,"dist_train"))
+    prepare_partitions(train_partitioner, train_dir)
+    analyze_partitions(
+        train_partitioner, alpha_train, save_path=os.path.join(train_dir, "dist_train")
+    )
 
-    # 3. Process Test Data
-    dt_test = load_local_data(
-        data, "test_images", "test_labels", features
+    test_partitioner = get_partitioner(
+        test_set, alpha=alpha_test, num_partitions=partition_counts, seed=seed + 1
     )
-    pt_test = get_partitioner(dt_test, alpha=alpha_test, num_partitions=partition_counts)
-    prepare_partitions(pt_test, test_dir)
-    analyze_partitions(pt_test,alpha_test,save_path=os.path.join(test_dir,"dist_test"))
+    prepare_partitions(test_partitioner, test_dir)
+    analyze_partitions(
+        test_partitioner, alpha_test, save_path=os.path.join(test_dir, "dist_test")
+    )
 
     if labels:
-        dt_ex = dt_test.filter(lambda dt: dt["label"] in labels)
+        dt_ex = test_set.filter(lambda dt: dt["label"] in labels)
         dt_ex.save_to_disk(os.path.join(test_dir,"server"))
 
 def analyze_partitions(partitioner, alpha:float, save_path: str = "", show: bool = False):
@@ -166,6 +328,7 @@ def analyze_partitions(partitioner, alpha:float, save_path: str = "", show: bool
 
     # 3. Handle File Output
     if save_path:
+        ensure_output_directory(save_path)
         plt.savefig(f"{save_path}.png")
         with open(f"{save_path}.txt","w") as f:
             f.write("\n" + "="*60 + "\n")
@@ -213,7 +376,7 @@ def analyze_partitions(partitioner, alpha:float, save_path: str = "", show: bool
 def generate_m4ml_compose(partition_counts:int,superlink_address: str,output_path: str):
     repo_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
     compose_dir = os.path.dirname(os.path.abspath(output_path))
-    os.makedirs(compose_dir, exist_ok=True)
+    ensure_directory(compose_dir)
 
     def host_path(*parts):
         return os.path.relpath(os.path.join(repo_dir, *parts), compose_dir).replace(os.sep, "/")
@@ -227,7 +390,7 @@ def generate_m4ml_compose(partition_counts:int,superlink_address: str,output_pat
                 'networks': ['flwr-network'],
                 'depends_on': ['rabbitmq'],
                 'volumes': [
-                    f'{host_path("deploy", "resources", "proxies.json")}:/config/toxiproxy.json'
+                    f'{host_path("deploy", "resources", "proxies.json")}:/config/toxiproxy.json:ro'
                 ],
                 'command': [
                     '-proxy-metrics=true',
@@ -244,7 +407,9 @@ def generate_m4ml_compose(partition_counts:int,superlink_address: str,output_pat
                     'toxiproxy': {'condition': 'service_started'}
                 },
                 'volumes': [
-                    f'{host_path("deploy", "resources", "toxics.json")}:/config/toxics/toxics.json'
+                    '${TOXICS_PROFILE_DIR:-'
+                    f'{host_path("deploy", "resources", "toxic_profiles", "default")}'
+                    '}:/config/toxics:ro'
                 ],
                 'entrypoint': [
                     'sh',
@@ -319,7 +484,7 @@ def generate_m4ml_compose(partition_counts:int,superlink_address: str,output_pat
             'volumes': [
                 f'{host_path("deploy", "flower", "config.toml")}:/root/.flwr/config.toml',
                 f'{host_path("benchmarks", "baselines", "quickstart-docker")}:/quickstart-docker',
-                f'{host_path("deploy", "flower", "cifar-10-batches-py", "data", "test", f"partition_{min(9, partition_counts - 1)}")}:/quickstart-docker/partition_eval',
+                f'{host_path("deploy", "flower", "cifar-10-batches-py", "data", "test")}:/quickstart-docker/partition_eval',
                 f'{host_path("deploy", "resources", "example_query.rq")}:/opt/query.rq',
                 f'{host_path("app", "build", "install", "app")}:/opt/japp',
                 f'{host_path("deploy", "compose", "logs")}:/var/log/m4ml'
@@ -395,6 +560,7 @@ def generate_flower_compose(
 ):
     if algorithm not in {"FedAvg", "FedProx"}:
         raise ValueError(f"Unsupported Flower algorithm: {algorithm}")
+    ensure_output_directory(output_path)
     compose_dir = os.path.dirname(os.path.abspath(output_path))
     deploy_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
     repo_dir = os.path.dirname(deploy_dir)
@@ -424,7 +590,7 @@ def generate_flower_compose(
             'volumes': [
                 f'{compose_path(os.path.join(deploy_dir, "flower", "config.toml"))}:/root/.flwr/config.toml',
                 f'{compose_path(os.path.join(repo_dir, "benchmarks", "baselines", "quickstart-docker"))}:/quickstart-docker',
-                f'{compose_path(os.path.join(data_dir, "test", "server")) if os.path.isdir(os.path.join(data_dir, "test", "server")) else compose_path(os.path.join(data_dir, "test", f"partition_{min(9, partition_counts - 1)}"))}:/quickstart-docker/partition_eval'
+                f'{compose_path(os.path.join(data_dir, "test"))}:/quickstart-docker/partition_eval'
             ],
             'deploy': {
                 'resources': {
@@ -524,15 +690,31 @@ def comma_separated_ints(value):
 def main():
     parser = argparse.ArgumentParser(description="Flower Data Partitioning and Docker Gen")
 
-    parser.add_argument("--partition", action="store_true", help="Run the data partitioning logic")
+    parser.add_argument(
+        "--partition", action="store_true", help="Create train/test client partitions"
+    )
     parser.add_argument("--splits", action="store_true", help="Run the data partitioning logic")
     parser.add_argument("--labels", type=comma_separated_ints,help="e.g., 1,2,3")
+    parser.add_argument(
+        "--dataset", choices=["cifar100", "mnist"],
+        help="Dataset to partition (required for downloads and local directories)",
+    )
+    parser.add_argument(
+        "--data-path",
+        dest="data_path",
+        help="Local NPZ, saved Hugging Face dataset directory, or torchvision data root; "
+             "omit to download the selected dataset",
+    )
+    parser.add_argument("--clients", type=int, help="Number of client partitions")
+    parser.add_argument("--alpha", type=float, help="Dirichlet alpha for train and test")
+    parser.add_argument("--output-dir", help="Output directory containing the data/ partitions")
+    parser.add_argument("--seed", type=int, default=42, help="Partition seed (default: 42)")
     parser.add_argument("--flower", action="store_true", help="Generate the Flower baseline Compose file")
     parser.add_argument("--flower-algorithm", choices=["FedAvg", "FedProx"], default="FedAvg",
                         help="Algorithm selected by the Flower baseline Compose file")
     parser.add_argument("--m4ml", action="store_true", help="Generate the M4ML Compose file")
 
-    parser.add_argument("--file_path", type=str)
+    parser.add_argument("--file_path", type=str, help=argparse.SUPPRESS)
     parser.add_argument("--dest_path", type=str)
     parser.add_argument("--superlink", type=str)
     parser.add_argument("--nodes", type=int )
@@ -552,13 +734,28 @@ def main():
         target_labels = set(args.labels) if args.labels else set()
         nodes = args.nodes * args.sub_nodes if args.nodes is not None and args.sub_nodes is not None else None
         if args.partition:
+            data_path = args.data_path or args.file_path
+            output_dir = args.output_dir or args.dest_path
+            client_count = args.clients if args.clients is not None else args.nodes
+            alpha_train = args.alpha if args.alpha is not None else args.alpha_train
+            alpha_test = args.alpha if args.alpha is not None else args.alpha_test
+            if not data_path and not args.dataset:
+                raise ValueError("--partition requires --dataset or --data-path to an NPZ file.")
+            if not output_dir:
+                raise ValueError("--partition requires --output-dir.")
+            if client_count is None:
+                raise ValueError("--partition requires --clients.")
+            if alpha_train is None or alpha_test is None:
+                raise ValueError("--partition requires --alpha.")
             create_partitions(
-                args.file_path,
-                args.dest_path,
-                args.nodes,
-                args.alpha_train,
-                args.alpha_test,
-                target_labels
+                data_path,
+                output_dir,
+                client_count,
+                alpha_train,
+                alpha_test,
+                target_labels,
+                dataset_name=args.dataset,
+                seed=args.seed,
             )
         elif args.splits:
             create_splits(
@@ -573,17 +770,20 @@ def main():
             )
 
         if args.flower:
-            if args.dest_path is None or args.superlink is None:
-                raise ValueError("--flower requires --dest_path and --superlink")
-            train_ids = get_partition_ids(args.dest_path, "train")
-            test_ids = get_partition_ids(args.dest_path, "test")
+            output_dir = args.output_dir or args.dest_path
+            if output_dir is None or args.superlink is None:
+                raise ValueError("--flower requires --output-dir/--dest_path and --superlink")
+            train_ids = get_partition_ids(output_dir, "train")
+            test_ids = get_partition_ids(output_dir, "test")
             if not train_ids or train_ids != test_ids or train_ids != list(range(len(train_ids))):
                 raise ValueError("Train and test partitions must have matching, contiguous partition IDs starting at 0")
             output_path = args.flower_output or os.path.join(os.path.dirname(__file__), "..", "compose", "flower_standard.generated.yaml")
             generate_flower_compose(
-                len(train_ids), args.dest_path, args.superlink, output_path, args.flower_algorithm
+                len(train_ids), output_dir, args.superlink, output_path, args.flower_algorithm
             )
         if args.m4ml:
+            if args.dest_path is None:
+                raise ValueError("--m4ml requires --dest_path")
             train_ids = get_partition_ids(args.dest_path, "train")
             test_ids = get_partition_ids(args.dest_path, "test")
             if not train_ids or train_ids != test_ids or train_ids != list(range(len(train_ids))):
@@ -592,8 +792,8 @@ def main():
             generate_m4ml_compose(len(train_ids),args.superlink,output_path)
 
         print("\n✨ Setup complete!")
-    except Exception as e:
-        print(f"❌ ERROR: {e}")
+    except (ValueError, RuntimeError) as e:
+        parser.error(str(e))
 
 if __name__ == "__main__":
     main()

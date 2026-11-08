@@ -1,5 +1,7 @@
 """quickstart-docker: A Flower / PyTorch app."""
 
+from pathlib import Path
+
 import numpy as np
 import torch
 import torch.nn as nn
@@ -8,25 +10,26 @@ from flwr_datasets import FederatedDataset
 from flwr_datasets.partitioner import IidPartitioner
 from torch.utils.data import DataLoader, TensorDataset
 from torchvision.transforms import Compose, Normalize, ToTensor
-from datasets import load_from_disk
-from PIL import Image
+from datasets import concatenate_datasets, load_from_disk
+from PIL import Image as PILImage
 
 class Net(nn.Module):
-    def __init__(self):
+    def __init__(self, num_classes: int = 10, in_channels: int = 3):
         super(Net, self).__init__()
-        self.conv1 = nn.Conv2d(3, 64, 3, padding=1)
+        self.conv1 = nn.Conv2d(in_channels, 64, 3, padding=1)
         self.bn1 = nn.GroupNorm(8,64) # Stabilizes training
         self.conv2 = nn.Conv2d(64, 128, 3, padding=1)
         self.bn2 = nn.GroupNorm(8,128)
         self.pool = nn.MaxPool2d(2, 2)
+        self.adaptive_pool = nn.AdaptiveAvgPool2d((8, 8))
 
-        # Adjust linear layer input size based on 2 pooling layers (32/2/2 = 8)
         self.fc1 = nn.Linear(128 * 8 * 8, 512)
-        self.fc2 = nn.Linear(512, 10)
+        self.fc2 = nn.Linear(512, num_classes)
 
     def forward(self, x):
         x = self.pool(F.relu(self.bn1(self.conv1(x))))
         x = self.pool(F.relu(self.bn2(self.conv2(x))))
+        x = self.adaptive_pool(x)
         x = torch.flatten(x, 1)
         x = F.relu(self.fc1(x))
         return self.fc2(x)
@@ -34,12 +37,23 @@ class Net(nn.Module):
 
 fds = None  # Cache FederatedDataset
 
-pytorch_transforms = Compose([ToTensor(), Normalize((0.4914, 0.4822, 0.4465), (0.2023, 0.1994, 0.2010))])
+mnist_transforms = Compose([ToTensor(), Normalize((0.1307,), (0.3081,))])
+cifar_transforms = Compose([
+    ToTensor(),
+    Normalize((0.4914, 0.4822, 0.4465), (0.2023, 0.1994, 0.2010)),
+])
 
 def apply_transforms(batch):
-    """Apply transforms to the partition from FederatedDataset."""
-    batch["data"] = [pytorch_transforms(Image.fromarray(np.array(img).astype(np.uint8))) for img in batch["data"]]
-    # batch["data"] = [pytorch_transforms(img) for img in batch["data"]]
+    """Convert MNIST or CIFAR images to normalized model inputs."""
+    transformed = []
+    for image in batch["data"]:
+        if not isinstance(image, PILImage.Image):
+            image = PILImage.fromarray(np.asarray(image).astype(np.uint8))
+        if image.mode in ("1", "L", "I", "I;16"):
+            transformed.append(mnist_transforms(image.convert("L")))
+        else:
+            transformed.append(cifar_transforms(image.convert("RGB")))
+    batch["data"] = transformed
     return batch
 
 def load_train_data():
@@ -48,7 +62,22 @@ def load_train_data():
     return trainloader
 
 def load_eval_data():
-    partition = load_from_disk("partition_eval").with_transform(apply_transforms)
+    eval_path = Path("partition_eval")
+    partitions = sorted(
+        (
+            path
+            for path in eval_path.glob("partition_*")
+            if path.is_dir() and path.name.removeprefix("partition_").isdigit()
+        ),
+        key=lambda path: int(path.name.removeprefix("partition_")),
+    )
+    if partitions:
+        partition = concatenate_datasets(
+            [load_from_disk(str(path)) for path in partitions]
+        )
+    else:
+        partition = load_from_disk(str(eval_path))
+    partition = partition.with_transform(apply_transforms)
     testloader = DataLoader(partition,batch_size=32,shuffle=False)
     return testloader
 

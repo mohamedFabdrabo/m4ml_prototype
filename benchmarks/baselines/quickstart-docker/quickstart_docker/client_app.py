@@ -17,8 +17,12 @@ def train(msg: Message, context: Context):
     """Train the model on local data."""
 
     # Load the model and initialize it with the received weights
-    model = Net()
-    model.load_state_dict(msg.content["arrays"].to_torch_state_dict())
+    state_dict = msg.content["arrays"].to_torch_state_dict()
+    model = Net(
+        num_classes=state_dict["fc2.weight"].shape[0],
+        in_channels=state_dict["conv1.weight"].shape[1],
+    )
+    model.load_state_dict(state_dict)
     if(torch.cuda.is_available()):
         device = torch.device("cuda:0")
     else:
@@ -52,8 +56,12 @@ def evaluate(msg: Message, context: Context):
     """Evaluate the model on local data."""
 
     # Load the model and initialize it with the received weights
-    model = Net()
-    model.load_state_dict(msg.content["arrays"].to_torch_state_dict())
+    state_dict = msg.content["arrays"].to_torch_state_dict()
+    model = Net(
+        num_classes=state_dict["fc2.weight"].shape[0],
+        in_channels=state_dict["conv1.weight"].shape[1],
+    )
+    model.load_state_dict(state_dict)
     device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
     model.to(device)
 

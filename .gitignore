@@ -26,8 +26,10 @@ build
 
 .vscode
 .venv
+.venv-partition/
 results/
 experiments/__pycache__/
 experiments/tests
 deploy/flower/__pycache__
+datasets
 NOTES.md

@@ -34,7 +34,11 @@ def main(grid: Grid, context: Context) -> None:
     print(f"[M4ML] Algorithm: {algorithm}; proximal_mu={proximal_mu}")
 
     # Load global model
-    global_model = Net()
+    num_classes = int(os.environ.get("M4ML_NUM_CLASSES", "10"))
+    input_channels = int(os.environ.get("M4ML_INPUT_CHANNELS", "3"))
+    if num_classes < 1 or input_channels not in {1, 3}:
+        raise ValueError("Model requires positive classes and 1 or 3 input channels")
+    global_model = Net(num_classes=num_classes, in_channels=input_channels)
     arrays = ArrayRecord(global_model.state_dict())
 
     # Initialize FedAvg strategy
@@ -55,8 +59,12 @@ def main(grid: Grid, context: Context) -> None:
     torch.save(state_dict, "final_model.pt")
 
 def evaluate(server_round:int,arrays: ArrayRecord) -> MetricRecord:
-    model = Net()
-    model.load_state_dict(arrays.to_torch_state_dict())
+    state_dict = arrays.to_torch_state_dict()
+    model = Net(
+        num_classes=state_dict["fc2.weight"].shape[0],
+        in_channels=state_dict["conv1.weight"].shape[1],
+    )
+    model.load_state_dict(state_dict)
     device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
     model.to(device)
 
