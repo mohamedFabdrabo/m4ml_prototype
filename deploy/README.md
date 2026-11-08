@@ -172,13 +172,22 @@ Configuration and test data mounted into deployments:
 
 | File | Purpose |
 | --- | --- |
-| `example_query.rq` | Example SPARQL query mounted into an M4ML server container. |
+| `example_query.rq` | Legacy CIFAR-10-shaped SPARQL example; scalability configs use dataset-specific queries below. |
 | `prometheus.yml` | Legacy Prometheus scrape configuration for existing deployments. |
 | `prometheus_flower.yml` | Flower-only scrape configuration, retaining only Flower-proxy metrics. |
 | `flower_proxy.json` | Toxiproxy pass-through proxy definition for the Flower SuperLink channel. |
 | `proxies.json` | Toxiproxy proxy definitions, including the RabbitMQ and Flower traffic paths. |
-| `test.ttl` | Example RDF model/data mounted into M4ML node containers. |
+| `test.ttl` | Legacy CIFAR-10-shaped RDF example; scalability configs use dataset-specific metadata below. |
 | `toxics.json` | Legacy Toxiproxy fault-injection definition used by older Compose configurations. |
+
+The scalability M4ML deployments use dataset-specific matching resources:
+`resources/cifar100/{test.ttl,example_query.rq}` and
+`resources/mnist/{test.ttl,example_query.rq}`. The metadata describes the
+partition's image shape and label field; it deliberately omits sample counts
+because partition sizes vary. Each client is assigned its own identifier when
+it advertises the metadata, and the matching query returns that identifier only
+when the metadata describes the configured dataset. Older Compose files may
+still mount the legacy top-level resources.
 
 #### `deploy/resources/toxic_extra/`
 

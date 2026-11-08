@@ -88,7 +88,7 @@ services:
     - ../../../flower/config.toml:/root/.flwr/config.toml
     - ../../../../benchmarks/baselines/quickstart-docker:/quickstart-docker
     - ../../../../datasets/mnist-partitions/5clients/data/test:/quickstart-docker/partition_eval
-    - ../../../resources/example_query.rq:/opt/query.rq
+    - ../../../resources/mnist/example_query.rq:/opt/query.rq
     - ../../../../app/build/install/app:/opt/japp
     - ../../logs:/var/log/m4ml
     deploy:
@@ -115,7 +115,7 @@ services:
     - ../../../../app/build/install/app:/opt/japp
     - ../../../../datasets/mnist-partitions/5clients/data/train/partition_0:/partition_train
     - ../../../../datasets/mnist-partitions/5clients/data/test/partition_0:/partition_eval
-    - ../../../resources/test.ttl:/opt/model.ttl
+    - ../../../resources/mnist/test.ttl:/opt/model.ttl
     deploy:
       resources:
         limits:
@@ -142,7 +142,7 @@ services:
     - ../../../../app/build/install/app:/opt/japp
     - ../../../../datasets/mnist-partitions/5clients/data/train/partition_1:/partition_train
     - ../../../../datasets/mnist-partitions/5clients/data/test/partition_1:/partition_eval
-    - ../../../resources/test.ttl:/opt/model.ttl
+    - ../../../resources/mnist/test.ttl:/opt/model.ttl
     deploy:
       resources:
         limits:
@@ -169,7 +169,7 @@ services:
     - ../../../../app/build/install/app:/opt/japp
     - ../../../../datasets/mnist-partitions/5clients/data/train/partition_2:/partition_train
     - ../../../../datasets/mnist-partitions/5clients/data/test/partition_2:/partition_eval
-    - ../../../resources/test.ttl:/opt/model.ttl
+    - ../../../resources/mnist/test.ttl:/opt/model.ttl
     deploy:
       resources:
         limits:
@@ -196,7 +196,7 @@ services:
     - ../../../../app/build/install/app:/opt/japp
     - ../../../../datasets/mnist-partitions/5clients/data/train/partition_3:/partition_train
     - ../../../../datasets/mnist-partitions/5clients/data/test/partition_3:/partition_eval
-    - ../../../resources/test.ttl:/opt/model.ttl
+    - ../../../resources/mnist/test.ttl:/opt/model.ttl
     deploy:
       resources:
         limits:
@@ -223,7 +223,7 @@ services:
     - ../../../../app/build/install/app:/opt/japp
     - ../../../../datasets/mnist-partitions/5clients/data/train/partition_4:/partition_train
     - ../../../../datasets/mnist-partitions/5clients/data/test/partition_4:/partition_eval
-    - ../../../resources/test.ttl:/opt/model.ttl
+    - ../../../resources/mnist/test.ttl:/opt/model.ttl
     deploy:
       resources:
         limits:

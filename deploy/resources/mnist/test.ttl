@@ -1,0 +1,49 @@
+@prefix cr: <http://mlcommons.org/croissant/> .
+@prefix sc: <https://schema.org/> .
+
+[
+  a sc:Dataset ;
+  sc:conformsTo "http://mlcommons.org/croissant/1.0" ;
+  sc:name "MNIST" ;
+  sc:keywords "mnist" ;
+  sc:recordSet [
+    a cr:RecordSet ;
+    sc:name "train" ;
+    sc:description "Training partition" ;
+    sc:field [
+      a cr:Field ;
+      sc:name "data" ;
+      sc:dataType sc:ImageObject ;
+      sc:source [
+        sc:description "(28,28) uint8" ;
+        sc:extract [ sc:column "data" ]
+      ]
+    ] ;
+    sc:field [
+      a cr:Field ;
+      sc:name "label" ;
+      sc:dataType sc:Integer ;
+      sc:source [ sc:extract [ sc:column "label" ] ]
+    ]
+  ] ;
+  sc:recordSet [
+    a cr:RecordSet ;
+    sc:name "test" ;
+    sc:description "Test partition" ;
+    sc:field [
+      a cr:Field ;
+      sc:name "data" ;
+      sc:dataType sc:ImageObject ;
+      sc:source [
+        sc:description "(28,28) uint8" ;
+        sc:extract [ sc:column "data" ]
+      ]
+    ] ;
+    sc:field [
+      a cr:Field ;
+      sc:name "label" ;
+      sc:dataType sc:Integer ;
+      sc:source [ sc:extract [ sc:column "label" ] ]
+    ]
+  ]
+] .
