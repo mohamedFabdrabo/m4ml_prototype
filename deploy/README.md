@@ -65,7 +65,7 @@ The mounted `proxies.json` passed to Toxiproxy's `-config` option defines proxy
 listeners and upstreams. Toxic JSON files are not that startup config: the
 sidecar posts them to the Toxiproxy API after startup.
 They use the same service names as the M4ML node Compose file and emit the
-completion marker expected by `run_and_collect.sh`. FedProx uses a client-side
+completion marker expected by `run_compose.py`. FedProx uses a client-side
 proximal term with `mu=1.0`; FedAvg uses `mu=0.0`. Both use the shared number
 of server rounds in `quickstart-docker/pyproject.toml`. The image requires
 NVIDIA GPU support because the quickstart-docker training handler exits when
@@ -77,9 +77,9 @@ is not available locally.
 Run either comparison with:
 
 ```bash
-sudo -E bash experiments/run_and_collect.sh \
+sudo -E python3 experiments/run_compose.py \
   --compose-file deploy/compose/flower-compose/flower_fedprox_noise.yaml
-sudo -E bash experiments/run_and_collect.sh \
+sudo -E python3 experiments/run_compose.py \
   --compose-file deploy/compose/flower-compose/flower_fedavg_noise.yaml
 ```
 
@@ -89,6 +89,45 @@ dependencies are preinstalled in the `node:v2.0` image so each run does not
 spend its task lifetime creating a fresh environment with `uv sync`. Rebuild
 the shared image and recreate the services after changing these dependencies:
 `docker compose -f deploy\compose\node-compose\node_standard.generated.yaml up -d --build --force-recreate`.
+
+#### Local scalability comparisons
+
+`scalability/flower/` contains native Flower counterparts to the five
+`scalability/m4ml/` cases: `minst_5`, `minst_10`, `minst_20`,
+`cifar100_5`, and `cifar100_10`. They use the same image, Flower app,
+dataset mounts, model dimensions, client counts, CPU/memory limits, and GPU
+reservations as their corresponding M4ML files. In particular, `minst_20`
+deliberately uses the same server evaluation dataset as its M4ML counterpart
+(the `5clients` test directory), while its clients use `20clients`.
+
+The default toxic profile and `TOXICS_PROFILE_DIR` selection are identical to
+the M4ML files. The sidecar applies the same toxic JSON to `flower-proxy`
+instead of `rabbitmq-proxy`; SuperNodes connect through Toxiproxy to Flower's
+Fleet API. This preserves the configured impairment, not identical network
+behavior: the baseline impairs Flower gRPC rather than middleware AMQP traffic.
+Prometheus scrapes the Flower proxy. RabbitMQ and the middleware monitor and
+processes are intentionally absent.
+
+For example, from the repository root:
+
+```bash
+sudo -E python3 experiments/run_compose.py \
+  --compose-file deploy/compose/scalability/flower/minst_5.yaml
+```
+
+The files require the referenced dataset partitions and NVIDIA GPU support.
+They use fixed container names and the same Prometheus port as the M4ML files;
+run comparisons sequentially, not simultaneously. The runner checks Flower's logs for completed rounds, since the CLI exit code
+alone is not proof of a completed training run. See
+[`experiments/README.md`](../experiments/README.md) for traffic measurement
+scope and limitations.
+
+The five Flower files are generated from the current M4ML files; after changing
+those source scenarios, regenerate them using Python with PyYAML installed:
+
+```bash
+python scripts/generate_flower_scalability.py
+```
 
 #### Multi-node MNIST scalability stacks
 

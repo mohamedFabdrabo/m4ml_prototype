@@ -65,7 +65,7 @@ services:
     depends_on:
     - rabbitmq
     environment:
-    - JAVA_TOOL_OPTIONS=-Xmx512m
+    - JAVA_TOOL_OPTIONS=-Xmx512m -Djava.util.concurrent.ForkJoinPool.common.parallelism=8
     volumes:
     - ../../../flower/config.toml:/root/.flwr/config.toml
     - ../../../../app/build/install/app:/opt/japp
@@ -79,7 +79,7 @@ services:
     networks:
     - flwr-network
     environment:
-    - JAVA_TOOL_OPTIONS=-Xmx512m
+    - JAVA_TOOL_OPTIONS=-Xmx512m -Djava.util.concurrent.ForkJoinPool.common.parallelism=8
     - FLWR_DISABLE_RUNTIME_DEPENDENCY_INSTALLATION=1
     - M4ML_LOG_DIR=/var/log/m4ml
     - M4ML_NUM_CLASSES=10
@@ -87,15 +87,12 @@ services:
     volumes:
     - ../../../flower/config.toml:/root/.flwr/config.toml
     - ../../../../benchmarks/baselines/quickstart-docker:/quickstart-docker
-    - ../../../../datasets/mnist-partitions/5clients/data/test:/quickstart-docker/partition_eval
+    - ../../../../datasets/mnist-partitions/20clients/data/test:/quickstart-docker/partition_eval
     - ../../../resources/mnist/example_query.rq:/opt/query.rq
     - ../../../../app/build/install/app:/opt/japp
     - ../../logs:/var/log/m4ml
     deploy:
       resources:
-        limits:
-          cpus: '3'
-          memory: 4G
         reservations:
           devices:
           - driver: nvidia
