@@ -1,6 +1,9 @@
 """quickstart-docker: A Flower / PyTorch app."""
 
 import os
+import sys
+import time
+import traceback
 
 import torch
 from flwr.app import ArrayRecord, ConfigRecord,Context, Message, MetricRecord, RecordDict
@@ -31,7 +34,11 @@ def main(grid: Grid, context: Context) -> None:
         raise ValueError("FedProx requires M4ML_PROXIMAL_MU to be greater than zero")
     if algorithm == "FedAvg":
         proximal_mu = 0.0
-    print(f"[M4ML] Algorithm: {algorithm}; proximal_mu={proximal_mu}")
+    print(
+        f"[M4ML] ServerApp starting: algorithm={algorithm}, rounds={num_rounds}, "
+        f"fraction_train={fraction_train}, proximal_mu={proximal_mu}",
+        flush=True,
+    )
 
     # Load global model
     num_classes = int(os.environ.get("M4ML_NUM_CLASSES", "10"))
@@ -45,40 +52,61 @@ def main(grid: Grid, context: Context) -> None:
     strategy = FedAvg(fraction_train=fraction_train, min_train_nodes=1)
 
     # Start strategy, run FedAvg for `num_rounds`
-    result = strategy.start(
-        grid=grid,
-        initial_arrays=arrays,
-        num_rounds=num_rounds,
-        train_config=ConfigRecord({"lr": lr, "proximal_mu": proximal_mu}),
-        evaluate_fn=evaluate
-    )
+    run_started = time.monotonic()
+    try:
+        result = strategy.start(
+            grid=grid,
+            initial_arrays=arrays,
+            num_rounds=num_rounds,
+            train_config=ConfigRecord({"lr": lr, "proximal_mu": proximal_mu}),
+            evaluate_fn=evaluate
+        )
+    except Exception as exc:
+        print(f"[M4ML] ServerApp failed during strategy.start: {exc!r}", flush=True)
+        traceback.print_exc(file=sys.stdout)
+        raise
 
     # Save final model to disk
-    print("\nSaving final model to disk...")
+    print(
+        f"[M4ML] ServerApp strategy completed in {time.monotonic() - run_started:.1f}s; "
+        "saving final model",
+        flush=True,
+    )
     state_dict = result.arrays.to_torch_state_dict()
-    torch.save(state_dict, "final_model.pt")
+    try:
+        torch.save(state_dict, "final_model.pt")
+    except Exception as exc:
+        print(f"[M4ML] Failed to save final model: {exc!r}", flush=True)
+        traceback.print_exc(file=sys.stdout)
+        raise
+    print("[M4ML] ServerApp run completed successfully", flush=True)
 
 def evaluate(server_round:int,arrays: ArrayRecord) -> MetricRecord:
-    state_dict = arrays.to_torch_state_dict()
-    model = Net(
-        num_classes=state_dict["fc2.weight"].shape[0],
-        in_channels=state_dict["conv1.weight"].shape[1],
-    )
-    model.load_state_dict(state_dict)
-    device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
-    model.to(device)
+    evaluation_started = time.monotonic()
+    print(f"[M4ML] Global evaluation started: round={server_round}", flush=True)
+    try:
+        state_dict = arrays.to_torch_state_dict()
+        model = Net(
+            num_classes=state_dict["fc2.weight"].shape[0],
+            in_channels=state_dict["conv1.weight"].shape[1],
+        )
+        model.load_state_dict(state_dict)
+        device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
+        model.to(device)
 
-    valloader = load_eval_data()
-
-    # Call the evaluation function
-    eval_loss, eval_acc = test_fn(
-        model,
-        valloader,
-        device,
-    )
-
-    # Construct and return reply Message
-    return MetricRecord( {
-        "eval_loss": eval_loss,
-        "eval_acc": eval_acc
-    })
+        valloader = load_eval_data()
+        eval_loss, eval_acc = test_fn(model, valloader, device)
+        print(
+            f"[M4ML] Global evaluation completed: round={server_round}, "
+            f"examples={len(valloader.dataset)}, loss={eval_loss}, accuracy={eval_acc}, "
+            f"elapsed={time.monotonic() - evaluation_started:.1f}s",
+            flush=True,
+        )
+        return MetricRecord({
+            "eval_loss": eval_loss,
+            "eval_acc": eval_acc
+        })
+    except Exception as exc:
+        print(f"[M4ML] Global evaluation failed: round={server_round}, error={exc!r}", flush=True)
+        traceback.print_exc(file=sys.stdout)
+        raise

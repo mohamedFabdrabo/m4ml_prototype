@@ -90,6 +90,58 @@ spend its task lifetime creating a fresh environment with `uv sync`. Rebuild
 the shared image and recreate the services after changing these dependencies:
 `docker compose -f deploy\compose\node-compose\node_standard.generated.yaml up -d --build --force-recreate`.
 
+#### Multi-node MNIST scalability stacks
+
+`scalability/m4ml/minst_60.yaml` and `minst_90.yaml` are Docker Swarm stack
+files for one MNIST SuperLink on the manager and 60 or 90 SuperNodes on GPU
+workers. Validate and deploy from the repository root on the Swarm manager:
+
+```bash
+docker stack config -c deploy/compose/scalability/m4ml/minst_60.yaml
+docker stack deploy --resolve-image never \
+  -c deploy/compose/scalability/m4ml/minst_60.yaml minst
+```
+
+Use `minst_90.yaml` for the 90-client run. Deploying either file under the
+same stack name updates that stack. Check progress with `docker service ls`
+and `docker service ps minst_super_node_0`.
+
+Before deploying, ensure the GPU worker nodes have the `gpu=true` node label,
+the NVIDIA Container Toolkit is configured and NVIDIA is Docker's default
+runtime on those workers, and `nvidia-smi` works inside a test container.
+The stack files set `NVIDIA_VISIBLE_DEVICES=all`; Swarm's stack format does
+not support the Compose GPU device reservation or per-service runtime
+fields, so GPU access must be configured on each worker's Docker daemon.
+This makes all GPUs on an assigned worker visible to each client task; it
+does not reserve or isolate one GPU per task.
+
+Swarm does not build images or distribute bind-mounted files. Make
+`m4ml-node:v2.0` available on every worker and on the manager, and
+`rabbit_plug:management` on the manager. The stack bind-mounts the app build,
+MNIST partitions, model, and configuration from the host. Those paths must
+exist on every node where the services using them can run; use shared storage
+mounted at the same path or put the repository, app build, and data at the
+same absolute path on all participating machines. The 60-client MNIST
+partition directory is not currently present in this checkout. Generate it
+with the intended split settings before deployment, for example:
+
+```bash
+read -r -p "Alpha used for the MNIST split: " MNIST_ALPHA
+python3 deploy/flower/partition.py --partition --dataset mnist --clients 60 \
+  --alpha "$MNIST_ALPHA" --output-dir datasets/mnist-partitions/60clients
+```
+
+For directly comparable 60- and 90-client runs, use the same partitioning
+alpha and seed. The 90-client partition directory is already referenced by
+the 90-client stack.
+
+The stack files intentionally omit Compose `depends_on` and `build`, which
+Swarm does not apply during stack deployment. Services may start concurrently;
+in particular, verify Toxiproxy toxic-profile loading before collecting
+measurements. Prometheus is kept inside the Swarm network and is not published
+on a host port by these files. Do not deploy until the administrator approves
+the required inter-node Swarm traffic and GPU runtime configuration.
+
 #### `deploy/compose/cifar/`
 
 Contains eight FedProx Compose variants for CIFAR: `fedprox_node.yaml`,
