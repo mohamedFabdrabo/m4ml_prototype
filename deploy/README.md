@@ -129,6 +129,74 @@ those source scenarios, regenerate them using Python with PyYAML installed:
 python scripts/generate_flower_scalability.py
 ```
 
+#### Provisional MNIST/10-client follow-up experiments
+
+`other-experiments/m4ml/` and `other-experiments/flower/` contain matching
+MNIST/10-client Compose files based on the scalability workloads under separate
+Compose project names. Each file mounts its profile directory directly; no
+profile environment variable is needed. They use the existing
+`datasets/mnist-partitions/10clients` data; its alpha and seed are not set or
+verified by these files. Changing alpha requires separately prepared
+partitions and matching dataset mounts for both systems. Do not overwrite
+existing partitions or infer their alpha from a directory name.
+
+Four provisional profile directories each contain one unchanged numbered
+toxic from `resources/toxic_extra/`:
+
+| Compose file in each system directory | Profile directory | Existing source | Settings |
+| --- | --- | --- | --- |
+| `minst_10_latency_downstream.yaml` | `provisional-latency-downstream` | `toxic1.json` | downstream latency 200 ms, jitter 150 ms, toxicity 0.8 |
+| `minst_10_timeout_downstream.yaml` | `provisional-timeout-downstream` | `toxic2.json` | downstream timeout 0 ms, toxicity 0.15 |
+| `minst_10_latency_upstream.yaml` | `provisional-latency-upstream` | `toxic3.json` | upstream latency 200 ms, jitter 150 ms, toxicity 0.8 |
+| `minst_10_reset_downstream.yaml` | `provisional-reset-downstream` | `toxic4.json` | downstream reset after 600000 ms, toxicity 0.85 |
+
+`minst_10.yaml` in each directory continues to use the existing `default`
+timeout profile.
+
+These are individual existing toxics, not confirmed paper profiles and not
+four stages of an experiment. A zero timeout drops data until the toxic is
+removed rather than closing the connection, so that profile may stall a run.
+Toxicity is a per-link probability, not a fixed fraction of straggler clients.
+All client connections through the selected proxy are eligible for the toxic;
+no client-specific straggler selection or computation slowdown is configured.
+The middleware profile affects AMQP while the native Flower profile affects
+gRPC, so identical toxic parameters do not imply identical network behavior.
+Confirm the paper's intended settings before using these as reported results.
+
+Choose the Compose file for the profile you want:
+
+```bash
+sudo -E python3 experiments/run_compose.py \
+  -f deploy/compose/other-experiments/flower/minst_10_latency_downstream.yaml \
+  -o results/runs/other-experiments/flower
+```
+
+Replace `flower` with `m4ml` for the corresponding middleware run and use the
+same profile and partitions. Run
+sequentially: the scenarios retain fixed container names and the Prometheus
+port. The runner captures Compose configuration but not profile contents or
+partition metadata, so record the actual toxic JSON and alpha/seed separately
+for every run.
+
+The attached paper's evaluation section (sections 4.1-4.2, PDF page 7)
+describes the three follow-up settings as stragglers (proxy enabled), non-IID
+data ("noise"), and heterogeneous devices (proxy and non-IID data together).
+It lists alpha values 0, 0.1, 0.5, 1, and 100; transmission rates 2 and
+10 Mb/s; latencies varying from 200 to 400 ms across clients; jitter for 50%
+of clients; and FedProx straggler fractions 0.5 and 0.9 for dropout emulation.
+It does not specify the jitter magnitude or how clients are assigned individual
+network conditions. Clarify those choices before implementing paper-matched
+profiles; the four provisional toxics above are not an implementation of them.
+In particular, alpha 0 is not a valid positive Dirichlet concentration: ask
+how the paper intends that limiting case to be generated.
+
+The paper specifies 90 MNIST and 10 CIFAR-100 clients for its follow-up
+experiments and compares FedProx and FedBN. These user-requested MNIST
+10-client scenarios currently run the shared default FedAvg workload, use the
+existing partitions, and do not implement FedProx/FedBN comparisons or
+client-specific straggler assignment. They are exploratory, not paper
+reproductions.
+
 #### Multi-node MNIST scalability stacks
 
 `scalability/m4ml/minst_60.yaml` and `minst_90.yaml` are Docker Swarm stack

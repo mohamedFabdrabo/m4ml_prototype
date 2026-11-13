@@ -82,6 +82,66 @@ must not be compared directly. Missing historical container samples and
 buffered per-round timestamps cannot be reconstructed; rerun the experiments
 to obtain the new measurements.
 
+### Swarm experiments
+
+`run_swarm.py` is a separate runner for Swarm stack files. It does not modify
+or invoke `run_compose.py` to start or stop services. Run it on a Swarm
+manager, supplying every node that can run a task from the stack:
+
+```bash
+sudo -E python3 experiments/run_swarm.py \
+  --compose-file deploy/compose/scalability/m4ml/minst_50.yaml \
+  --nodes mon5 mon6 \
+  --output-dir results/runs/scalability/m4ml
+```
+
+By default the stack name is `minst`; use `--stack-name` to choose another.
+The runner refuses to replace an existing stack with that name. Stop the
+existing stack yourself before running this command if you intend to reuse
+the name. The runner creates and removes its own stack and temporary
+samplers, but does not remove stack volumes or images. Run only one
+experiment using the same datasets, logs, and hardware at a time.
+
+The stack's images and bind mounts must already exist on their eligible
+nodes, and GPU access must work from Swarm tasks on the hosts that run
+clients. The sampler uses the local `node:v2.0` image on each listed node;
+`--sampler-image` selects another locally available Python 3 image. Sampler
+services are pinned to the named Ready, Active nodes, and never request GPU
+access. **Each sampler mounts the node's Docker socket. This grants
+root-equivalent control of that host even though the mount is read-only.**
+Use only with authorization and only list the participating hosts.
+
+When a `toxiproxy_side_car` is present, the runner first deploys the
+infrastructure with the monitor, SuperLink, and clients scaled to zero. It
+waits for the sidecar to complete before starting them. The file is not
+modified. Swarm can still start Flower before all clients have registered;
+the runner checks Flower's `configure_train` availability messages for every
+configured round and marks the result partial if the expected number of
+client services was not available. It also marks client training failures,
+missing samples, unsampled nodes, and collection errors as partial. It does
+not change the Flower sampling fraction or guarantee all clients train in
+every round. Client, monitor, and SuperLink services must each have one
+replicated task, including when no sidecar is present.
+
+The quickstart ServerApp optionally accepts `M4ML_MIN_AVAILABLE_NODES` in the
+SuperLink environment. When set, Flower waits for that many registered nodes
+before sampling; if they do not register, the runner can time out. The
+50-client M4ML stack sets it to 50. Other stacks retain Flower's default
+unless they explicitly set it. With the option set, the minimum training
+sample is the configured fraction of that count, and the minimum evaluation
+sample is the full count.
+
+The result directory has the same core files described above, with stack task
+status and service logs in `logs/` and an additional `node` column in
+`network_stats.csv`. Each sampler reads its local Docker Engine counters and
+streams samples through Swarm service logs to the manager, so SSH access to
+workers is not needed. Counters remain cumulative lower bounds, include
+traffic at each hop and must not be summed as unique network traffic. Sampling
+and log transport add CPU and network load and can affect timings. Synchronize
+host clocks when comparing sample timestamps. Logs must be available through
+`docker service logs`; unsupported logging drivers or failed sampler tasks
+produce partial results. The runner does not collect Prometheus time series.
+
 The former matrix generator and its Bash/collector workflow have been
 removed. [EVALUATION_PLAN.md](EVALUATION_PLAN.md) and
 [experiments.yaml](experiments.yaml) are historical references, not inputs to

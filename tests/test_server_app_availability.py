@@ -1,0 +1,65 @@
+import importlib.util
+import sys
+import types
+import unittest
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+
+SERVER_APP = (Path(__file__).resolve().parents[1] / "benchmarks/baselines/"
+              "quickstart-docker/quickstart_docker/server_app.py")
+
+
+def load_server_app():
+    app_api = MagicMock()
+    server_api = MagicMock()
+    server_api.ServerApp.return_value.main.return_value = lambda function: function
+    strategy_api = MagicMock()
+    modules = {
+        "torch": MagicMock(),
+        "flwr": MagicMock(),
+        "flwr.app": app_api,
+        "flwr.serverapp": server_api,
+        "flwr.serverapp.strategy": strategy_api,
+        "quickstart_docker": MagicMock(),
+        "quickstart_docker.task": MagicMock(),
+    }
+    spec = importlib.util.spec_from_file_location("test_server_app", SERVER_APP)
+    module = importlib.util.module_from_spec(spec)
+    with patch.dict(sys.modules, modules):
+        spec.loader.exec_module(module)
+    return module, strategy_api.FedAvg
+
+
+class ServerAppAvailabilityTests(unittest.TestCase):
+    def setUp(self):
+        self.module, self.fedavg = load_server_app()
+        self.context = types.SimpleNamespace(run_config={
+            "fraction_train": 0.8, "num_server_rounds": 2, "learning_rate": 0.01,
+        })
+
+    def test_explicit_minimum_waits_and_keeps_sampling_fraction(self):
+        with patch.dict("os.environ", {"M4ML_MIN_AVAILABLE_NODES": "50"}, clear=True):
+            self.module.main(MagicMock(), self.context)
+        self.fedavg.assert_called_once_with(
+            fraction_train=0.8, min_train_nodes=40,
+            min_evaluate_nodes=50, min_available_nodes=50,
+        )
+
+    def test_unset_minimum_preserves_existing_strategy_defaults(self):
+        with patch.dict("os.environ", {}, clear=True):
+            self.module.main(MagicMock(), self.context)
+        self.fedavg.assert_called_once_with(fraction_train=0.8, min_train_nodes=1)
+
+    def test_invalid_minimum_is_rejected(self):
+        for value in ("0", "-1", "invalid", ""):
+            with self.subTest(value=value), patch.dict(
+                "os.environ", {"M4ML_MIN_AVAILABLE_NODES": value}, clear=True
+            ):
+                with self.assertRaises(ValueError):
+                    self.module.main(MagicMock(), self.context)
+                self.fedavg.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

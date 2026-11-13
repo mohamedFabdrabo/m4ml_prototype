@@ -49,7 +49,19 @@ def main(grid: Grid, context: Context) -> None:
     arrays = ArrayRecord(global_model.state_dict())
 
     # Initialize FedAvg strategy
-    strategy = FedAvg(fraction_train=fraction_train, min_train_nodes=1)
+    strategy_options = {"min_train_nodes": 1}
+    minimum = os.environ.get("M4ML_MIN_AVAILABLE_NODES")
+    if minimum is not None:
+        min_available_nodes = int(minimum)
+        if min_available_nodes < 1:
+            raise ValueError("M4ML_MIN_AVAILABLE_NODES must be positive")
+        # Flower calculates sample sizes before waiting for available nodes.
+        strategy_options.update(
+            min_available_nodes=min_available_nodes,
+            min_train_nodes=max(1, int(min_available_nodes * fraction_train)),
+            min_evaluate_nodes=min_available_nodes,
+        )
+    strategy = FedAvg(fraction_train=fraction_train, **strategy_options)
 
     # Start strategy, run FedAvg for `num_rounds`
     run_started = time.monotonic()

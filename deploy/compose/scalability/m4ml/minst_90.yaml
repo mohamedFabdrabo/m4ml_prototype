@@ -1,46 +1,9 @@
 version: '3.8'
 services:
-  toxiproxy:
-    image: ghcr.io/shopify/toxiproxy:latest
-    networks:
-    - flwr-network
-    volumes:
-    - ../../../resources/proxies.json:/config/toxiproxy.json:ro
-    command:
-    - -proxy-metrics=true
-    - -runtime-metrics=true
-    - -host=0.0.0.0
-    - -config=/config/toxiproxy.json
-    deploy:
-      placement:
-        constraints:
-        - node.role == manager
-      restart_policy:
-        condition: on-failure
-        delay: 5s
-  toxiproxy_side_car:
-    image: alpine/curl:8.19.0
-    networks:
-    - flwr-network
-    volumes:
-    - ${TOXICS_PROFILE_DIR:-../../../resources/toxic_profiles/default}:/config/toxics:ro
-    entrypoint:
-    - sh
-    - -c
-    - 'set -eu; while ! wget -q --spider http://toxiproxy:8474/version; do sleep 0.5; done; for file in /config/toxics/*.json;
-      do [ -f "$$file" ] || continue; curl -fsS -X POST http://toxiproxy:8474/proxies/rabbitmq-proxy/toxics -H "Content-Type:
-      application/json" -d "@$$file"; done'
-    deploy:
-      placement:
-        constraints:
-        - node.role == manager
-      restart_policy:
-        condition: on-failure
-        delay: 5s
   prometheus:
     image: prom/prometheus:latest
     volumes:
-    - ../../../resources/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    - ./minst_90_prometheus.yml:/etc/prometheus/prometheus.yml:ro
     - prometheus-data:/prometheus
     command:
     - --config.file=/etc/prometheus/prometheus.yml
@@ -66,11 +29,12 @@ services:
         condition: on-failure
         delay: 5s
   monitor:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
       JAVA_TOOL_OPTIONS: -Xmx512m
+      Djava.util.concurrent.ForkJoinPool.common.parallelism: 8
     volumes:
     - ../../../flower/config.toml:/root/.flwr/config.toml:ro
     - ../../../../app/build/install/app:/opt/japp:ro
@@ -83,18 +47,20 @@ services:
         condition: on-failure
         delay: 5s
   superlink:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
       JAVA_TOOL_OPTIONS: -Xmx512m
+      Djava.util.concurrent.ForkJoinPool.common.parallelism: 8
       FLWR_DISABLE_RUNTIME_DEPENDENCY_INSTALLATION: '1'
       M4ML_LOG_DIR: /var/log/m4ml
       M4ML_NUM_CLASSES: '10'
       M4ML_INPUT_CHANNELS: '1'
+      M4ML_MIN_AVAILABLE_NODES: '90'
     volumes:
     - ../../../flower/config.toml:/root/.flwr/config.toml:ro
-    - ../../../../benchmarks/baselines/quickstart-docker:/quickstart-docker:ro
+    - ../../../../benchmarks/baselines/quickstart-docker:/quickstart-docker
     - ../../../../datasets/mnist-partitions/90clients/data/test:/quickstart-docker/partition_eval:ro
     - ../../../resources/mnist/example_query.rq:/opt/query.rq:ro
     - ../../../../app/build/install/app:/opt/japp:ro
@@ -110,7 +76,7 @@ services:
         condition: on-failure
         delay: 5s
   super_node_0:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -126,8 +92,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon5        
       resources:
         limits:
           cpus: '1.5'
@@ -135,10 +100,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_1:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -154,8 +119,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon5
       resources:
         limits:
           cpus: '1.5'
@@ -163,10 +127,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_2:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -182,8 +146,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon5        
       resources:
         limits:
           cpus: '1.5'
@@ -191,10 +154,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_3:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -210,8 +173,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon5      
       resources:
         limits:
           cpus: '1.5'
@@ -219,10 +181,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_4:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -238,8 +200,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon5
       resources:
         limits:
           cpus: '1.5'
@@ -247,10 +208,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_5:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -266,8 +227,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon5
       resources:
         limits:
           cpus: '1.5'
@@ -275,10 +235,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_6:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -294,8 +254,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon5
       resources:
         limits:
           cpus: '1.5'
@@ -303,10 +262,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_7:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -322,8 +281,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon5
       resources:
         limits:
           cpus: '1.5'
@@ -331,10 +289,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_8:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -350,8 +308,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon5
       resources:
         limits:
           cpus: '1.5'
@@ -359,10 +316,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_9:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -378,8 +335,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon5
       resources:
         limits:
           cpus: '1.5'
@@ -387,10 +343,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_10:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -406,8 +362,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon5
       resources:
         limits:
           cpus: '1.5'
@@ -415,10 +370,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_11:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -434,8 +389,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon5
       resources:
         limits:
           cpus: '1.5'
@@ -443,10 +397,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_12:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -462,8 +416,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon5
       resources:
         limits:
           cpus: '1.5'
@@ -471,10 +424,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_13:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -490,8 +443,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon5
       resources:
         limits:
           cpus: '1.5'
@@ -499,10 +451,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_14:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -518,8 +470,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon5
       resources:
         limits:
           cpus: '1.5'
@@ -527,10 +478,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_15:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -546,8 +497,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon5
       resources:
         limits:
           cpus: '1.5'
@@ -555,10 +505,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_16:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -574,8 +524,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon5
       resources:
         limits:
           cpus: '1.5'
@@ -583,10 +532,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_17:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -602,8 +551,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon5
       resources:
         limits:
           cpus: '1.5'
@@ -611,10 +559,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_18:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -630,8 +578,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon5
       resources:
         limits:
           cpus: '1.5'
@@ -639,10 +586,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_19:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -658,8 +605,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon5
       resources:
         limits:
           cpus: '1.5'
@@ -667,10 +613,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_20:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -686,8 +632,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon5
       resources:
         limits:
           cpus: '1.5'
@@ -695,10 +640,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_21:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -714,8 +659,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon5
       resources:
         limits:
           cpus: '1.5'
@@ -723,10 +667,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_22:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -742,8 +686,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon6
       resources:
         limits:
           cpus: '1.5'
@@ -751,10 +694,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_23:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -770,8 +713,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon6
       resources:
         limits:
           cpus: '1.5'
@@ -779,10 +721,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_24:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -798,8 +740,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon6
       resources:
         limits:
           cpus: '1.5'
@@ -807,10 +748,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_25:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -826,8 +767,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon6
       resources:
         limits:
           cpus: '1.5'
@@ -835,10 +775,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_26:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -854,8 +794,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon6
       resources:
         limits:
           cpus: '1.5'
@@ -863,10 +802,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_27:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -882,8 +821,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon6
       resources:
         limits:
           cpus: '1.5'
@@ -891,10 +829,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_28:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -910,8 +848,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon6
       resources:
         limits:
           cpus: '1.5'
@@ -919,10 +856,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_29:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -938,8 +875,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon6
       resources:
         limits:
           cpus: '1.5'
@@ -947,10 +883,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_30:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -966,8 +902,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon6
       resources:
         limits:
           cpus: '1.5'
@@ -975,10 +910,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_31:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -994,8 +929,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon6
       resources:
         limits:
           cpus: '1.5'
@@ -1003,10 +937,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_32:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -1022,8 +956,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon6
       resources:
         limits:
           cpus: '1.5'
@@ -1031,10 +964,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_33:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -1050,8 +983,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon6
       resources:
         limits:
           cpus: '1.5'
@@ -1059,10 +991,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_34:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -1078,8 +1010,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon6
       resources:
         limits:
           cpus: '1.5'
@@ -1087,10 +1018,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_35:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -1106,8 +1037,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon6
       resources:
         limits:
           cpus: '1.5'
@@ -1115,10 +1045,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_36:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -1134,8 +1064,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon6
       resources:
         limits:
           cpus: '1.5'
@@ -1143,10 +1072,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_37:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -1162,8 +1091,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon6
       resources:
         limits:
           cpus: '1.5'
@@ -1171,10 +1099,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_38:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -1190,8 +1118,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon6
       resources:
         limits:
           cpus: '1.5'
@@ -1199,10 +1126,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_39:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -1218,8 +1145,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon6
       resources:
         limits:
           cpus: '1.5'
@@ -1227,10 +1153,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_40:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -1246,8 +1172,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon6
       resources:
         limits:
           cpus: '1.5'
@@ -1255,10 +1180,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_41:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -1274,8 +1199,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon6
       resources:
         limits:
           cpus: '1.5'
@@ -1283,10 +1207,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_42:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -1302,8 +1226,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon6
       resources:
         limits:
           cpus: '1.5'
@@ -1311,10 +1234,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_43:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -1330,8 +1253,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon6
       resources:
         limits:
           cpus: '1.5'
@@ -1339,10 +1261,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_44:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -1358,8 +1280,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon6
       resources:
         limits:
           cpus: '1.5'
@@ -1367,10 +1288,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_45:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -1386,8 +1307,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon6
       resources:
         limits:
           cpus: '1.5'
@@ -1395,10 +1315,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_46:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -1414,8 +1334,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon6
       resources:
         limits:
           cpus: '1.5'
@@ -1423,10 +1342,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_47:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -1442,8 +1361,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon6
       resources:
         limits:
           cpus: '1.5'
@@ -1451,10 +1369,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_48:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -1470,8 +1388,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon6
       resources:
         limits:
           cpus: '1.5'
@@ -1479,10 +1396,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_49:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -1498,8 +1415,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon6
       resources:
         limits:
           cpus: '1.5'
@@ -1507,10 +1423,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_50:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -1526,8 +1442,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon6
       resources:
         limits:
           cpus: '1.5'
@@ -1535,10 +1450,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_51:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -1554,8 +1469,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon6
       resources:
         limits:
           cpus: '1.5'
@@ -1563,10 +1477,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_52:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -1582,8 +1496,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon6
       resources:
         limits:
           cpus: '1.5'
@@ -1591,10 +1504,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_53:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -1610,8 +1523,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon6
       resources:
         limits:
           cpus: '1.5'
@@ -1619,10 +1531,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_54:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -1638,8 +1550,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon6
       resources:
         limits:
           cpus: '1.5'
@@ -1647,10 +1558,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_55:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -1666,8 +1577,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon6
       resources:
         limits:
           cpus: '1.5'
@@ -1675,10 +1585,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_56:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -1694,8 +1604,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon6
       resources:
         limits:
           cpus: '1.5'
@@ -1703,10 +1612,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_57:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -1722,8 +1631,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon6
       resources:
         limits:
           cpus: '1.5'
@@ -1731,10 +1639,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_58:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -1750,8 +1658,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon6
       resources:
         limits:
           cpus: '1.5'
@@ -1759,10 +1666,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_59:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -1778,8 +1685,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon6
       resources:
         limits:
           cpus: '1.5'
@@ -1787,10 +1693,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_60:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -1806,8 +1712,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon3.lab.cs.uni-potsdam.de
       resources:
         limits:
           cpus: '1.5'
@@ -1815,10 +1720,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_61:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -1834,8 +1739,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon3.lab.cs.uni-potsdam.de
       resources:
         limits:
           cpus: '1.5'
@@ -1843,10 +1747,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_62:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -1862,8 +1766,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon3.lab.cs.uni-potsdam.de
       resources:
         limits:
           cpus: '1.5'
@@ -1871,10 +1774,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_63:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -1890,8 +1793,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon3.lab.cs.uni-potsdam.de
       resources:
         limits:
           cpus: '1.5'
@@ -1899,10 +1801,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_64:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -1918,8 +1820,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon3.lab.cs.uni-potsdam.de
       resources:
         limits:
           cpus: '1.5'
@@ -1927,10 +1828,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_65:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -1946,8 +1847,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon3.lab.cs.uni-potsdam.de
       resources:
         limits:
           cpus: '1.5'
@@ -1955,10 +1855,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_66:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -1974,8 +1874,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon3.lab.cs.uni-potsdam.de
       resources:
         limits:
           cpus: '1.5'
@@ -1983,10 +1882,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_67:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -2002,8 +1901,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon3.lab.cs.uni-potsdam.de
       resources:
         limits:
           cpus: '1.5'
@@ -2011,10 +1909,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_68:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -2030,8 +1928,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon3.lab.cs.uni-potsdam.de
       resources:
         limits:
           cpus: '1.5'
@@ -2039,10 +1936,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_69:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -2058,8 +1955,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon3.lab.cs.uni-potsdam.de
       resources:
         limits:
           cpus: '1.5'
@@ -2067,10 +1963,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_70:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -2086,8 +1982,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon3.lab.cs.uni-potsdam.de
       resources:
         limits:
           cpus: '1.5'
@@ -2095,10 +1990,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_71:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -2114,8 +2009,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon3.lab.cs.uni-potsdam.de
       resources:
         limits:
           cpus: '1.5'
@@ -2123,10 +2017,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_72:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -2142,8 +2036,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon3.lab.cs.uni-potsdam.de
       resources:
         limits:
           cpus: '1.5'
@@ -2151,10 +2044,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_73:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -2170,8 +2063,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon3.lab.cs.uni-potsdam.de
       resources:
         limits:
           cpus: '1.5'
@@ -2179,10 +2071,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_74:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -2198,8 +2090,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon3.lab.cs.uni-potsdam.de
       resources:
         limits:
           cpus: '1.5'
@@ -2207,10 +2098,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_75:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -2226,8 +2117,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon3.lab.cs.uni-potsdam.de
       resources:
         limits:
           cpus: '1.5'
@@ -2235,10 +2125,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_76:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -2254,8 +2144,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon3.lab.cs.uni-potsdam.de
       resources:
         limits:
           cpus: '1.5'
@@ -2263,10 +2152,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_77:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -2282,8 +2171,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon3.lab.cs.uni-potsdam.de
       resources:
         limits:
           cpus: '1.5'
@@ -2291,10 +2179,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_78:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -2310,8 +2198,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon3.lab.cs.uni-potsdam.de
       resources:
         limits:
           cpus: '1.5'
@@ -2319,10 +2206,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_79:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -2338,8 +2225,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon3.lab.cs.uni-potsdam.de
       resources:
         limits:
           cpus: '1.5'
@@ -2347,10 +2233,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_80:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -2366,8 +2252,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon3.lab.cs.uni-potsdam.de
       resources:
         limits:
           cpus: '1.5'
@@ -2375,10 +2260,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_81:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -2394,8 +2279,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon3.lab.cs.uni-potsdam.de
       resources:
         limits:
           cpus: '1.5'
@@ -2403,10 +2287,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_82:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -2422,8 +2306,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon3.lab.cs.uni-potsdam.de
       resources:
         limits:
           cpus: '1.5'
@@ -2431,10 +2314,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_83:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -2450,8 +2333,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon3.lab.cs.uni-potsdam.de
       resources:
         limits:
           cpus: '1.5'
@@ -2459,10 +2341,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_84:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -2478,8 +2360,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon3.lab.cs.uni-potsdam.de
       resources:
         limits:
           cpus: '1.5'
@@ -2487,10 +2368,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_85:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -2506,8 +2387,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon3.lab.cs.uni-potsdam.de
       resources:
         limits:
           cpus: '1.5'
@@ -2515,10 +2395,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_86:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -2534,8 +2414,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon3.lab.cs.uni-potsdam.de
       resources:
         limits:
           cpus: '1.5'
@@ -2543,10 +2422,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_87:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -2562,8 +2441,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon3.lab.cs.uni-potsdam.de
       resources:
         limits:
           cpus: '1.5'
@@ -2571,10 +2449,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_88:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -2590,8 +2468,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon3.lab.cs.uni-potsdam.de
       resources:
         limits:
           cpus: '1.5'
@@ -2599,10 +2476,10 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
       --insecure --superlink localhost:9095\""
   super_node_89:
-    image: m4ml-node:v2.0
+    image: node:v2.0
     networks:
     - flwr-network
     environment:
@@ -2618,8 +2495,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        preferences:
-        - spread: node.hostname
+        - node.hostname == mon3.lab.cs.uni-potsdam.de
       resources:
         limits:
           cpus: '1.5'
@@ -2627,10 +2503,13 @@ services:
       restart_policy:
         condition: on-failure
         delay: 10s
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=toxiproxy --model-path=/opt/model.ttl --cmd=\"flower-supernode
-      --insecure --superlink localhost:9095\""
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
+      --insecure --superlink localhost:9095\""      
 networks:
   flwr-network:
     driver: overlay
+    ipam:
+      config:
+        - subnet: 10.0.50.0/24
 volumes:
   prometheus-data: {}
