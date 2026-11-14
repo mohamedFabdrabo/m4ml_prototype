@@ -1,0 +1,70 @@
+import importlib.util
+import sys
+import types
+import unittest
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+
+APP_DIR = (Path(__file__).resolve().parents[1] / "benchmarks/baselines/"
+           "quickstart-docker/quickstart_docker")
+
+
+def load_module(name, modules):
+    spec = importlib.util.spec_from_file_location(f"test_quickstart_{name}", APP_DIR / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    with patch.dict(sys.modules, modules):
+        spec.loader.exec_module(module)
+    return module
+
+
+class BatchSizeTests(unittest.TestCase):
+    def test_data_loaders_use_requested_batch_size(self):
+        torch = MagicMock()
+        nn = MagicMock()
+        nn.Module = object
+        torch.nn = nn
+        modules = {name: MagicMock() for name in (
+            "numpy", "torch.nn.functional", "torch.utils", "torch.utils.data",
+            "torchvision", "torchvision.transforms", "flwr_datasets",
+            "flwr_datasets.partitioner", "datasets", "PIL",
+        )}
+        modules.update({"torch": torch, "torch.nn": nn})
+        task = load_module("task", modules)
+
+        with patch.object(task.Path, "glob", return_value=[]):
+            task.load_train_data(8)
+            task.load_eval_data(8)
+        self.assertEqual(task.DataLoader.call_args_list[0].kwargs,
+                         {"batch_size": 8, "shuffle": True})
+        self.assertEqual(task.DataLoader.call_args_list[1].kwargs,
+                         {"batch_size": 8, "shuffle": False})
+
+    def test_client_train_and_evaluation_use_run_config(self):
+        client_api = MagicMock()
+        client_app = client_api.ClientApp.return_value
+        client_app.train.return_value = lambda function: function
+        client_app.evaluate.return_value = lambda function: function
+        task = MagicMock()
+        task.test.return_value = (0.5, 0.75)
+        modules = {
+            "torch": MagicMock(), "flwr": MagicMock(), "flwr.app": MagicMock(),
+            "flwr.clientapp": client_api, "quickstart_docker": MagicMock(),
+            "quickstart_docker.task": task,
+        }
+        client = load_module("client_app", modules)
+        context = types.SimpleNamespace(run_config={"batch_size": 8, "local_epochs": 1})
+        message = MagicMock()
+        message.content["config"]["lr"] = 0.01
+        message.content["config"]["proximal_mu"] = 0.0
+        task.train.return_value = 1.0
+
+        client.train(message, context)
+        client.evaluate(message, context)
+
+        task.load_train_data.assert_called_once_with(8)
+        task.load_eval_data.assert_called_once_with(8)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -4,6 +4,7 @@ import os
 import sys
 import time
 import traceback
+from functools import partial
 
 import torch
 from flwr.app import ArrayRecord, ConfigRecord,Context, Message, MetricRecord, RecordDict
@@ -71,7 +72,7 @@ def main(grid: Grid, context: Context) -> None:
             initial_arrays=arrays,
             num_rounds=num_rounds,
             train_config=ConfigRecord({"lr": lr, "proximal_mu": proximal_mu}),
-            evaluate_fn=evaluate
+            evaluate_fn=partial(evaluate, batch_size=context.run_config["batch_size"])
         )
     except Exception as exc:
         print(f"[M4ML] ServerApp failed during strategy.start: {exc!r}", flush=True)
@@ -93,7 +94,7 @@ def main(grid: Grid, context: Context) -> None:
         raise
     print("[M4ML] ServerApp run completed successfully", flush=True)
 
-def evaluate(server_round:int,arrays: ArrayRecord) -> MetricRecord:
+def evaluate(server_round:int,arrays: ArrayRecord, batch_size: int) -> MetricRecord:
     evaluation_started = time.monotonic()
     print(f"[M4ML] Global evaluation started: round={server_round}", flush=True)
     try:
@@ -106,7 +107,7 @@ def evaluate(server_round:int,arrays: ArrayRecord) -> MetricRecord:
         device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
         model.to(device)
 
-        valloader = load_eval_data()
+        valloader = load_eval_data(batch_size)
         eval_loss, eval_acc = test_fn(model, valloader, device)
         print(
             f"[M4ML] Global evaluation completed: round={server_round}, "

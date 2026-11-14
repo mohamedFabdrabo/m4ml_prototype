@@ -123,6 +123,26 @@ not change the Flower sampling fraction or guarantee all clients train in
 every round. Client, monitor, and SuperLink services must each have one
 replicated task, including when no sidecar is present.
 
+Temporary Flower log polling failures are reported and retried until the
+overall timeout. During collection, a failed or timed-out service log does
+not prevent other logs and samples from being saved. Any partial output
+received before a timeout is retained, and the result is marked partial.
+The runner collects SuperLink and sampler logs before client logs and writes
+a partial status immediately in case collection is interrupted. Failed
+client replies reported by Flower aggregation also mark the result partial,
+even if the Flower CLI finishes successfully. These checks do not determine
+why Docker or a client failed, or recover output never received.
+
+Pass `--summary-only` to skip collecting client and other non-SuperLink
+service logs. The runner still collects SuperLink and sampler logs, stack task
+status, metrics, and network samples to produce the usual summaries. This
+avoids waiting for each client log, but client failures visible only in those
+logs cannot be detected; `status.json` records the service log scope. The
+default remains collection of all service logs. This option only changes
+post-run log collection: it does not disable samplers, prevent host OOM, or
+make incomplete runs valid. Flower aggregation failures and incomplete
+network samples still produce partial status and a nonzero exit.
+
 The quickstart ServerApp optionally accepts `M4ML_MIN_AVAILABLE_NODES` in the
 SuperLink environment. When set, Flower waits for that many registered nodes
 before sampling; if they do not register, the runner can time out. The
@@ -130,6 +150,10 @@ before sampling; if they do not register, the runner can time out. The
 unless they explicitly set it. With the option set, the minimum training
 sample is the configured fraction of that count, and the minimum evaluation
 sample is the full count.
+
+The quickstart app uses `batch_size` from its Flower run configuration for
+client training, client evaluation, and server-side evaluation. Changing it
+changes training and timing; use the same value across comparison runs.
 
 The result directory has the same core files described above, with stack task
 status and service logs in `logs/` and an additional `node` column in
@@ -141,6 +165,62 @@ and log transport add CPU and network load and can affect timings. Synchronize
 host clocks when comparing sample timestamps. Logs must be available through
 `docker service logs`; unsupported logging drivers or failed sampler tasks
 produce partial results. The runner does not collect Prometheus time series.
+
+### MNIST memory calibration and direct-network comparison
+
+The separate `minst_20_direct.yaml` and `minst_50_direct.yaml` files use
+direct RabbitMQ connections, like `minst_90.yaml`; the original 20- and
+50-client files remain unchanged. The direct 20-client file also waits for
+20 registered clients. All three retain their existing 1.5 CPU and 2 GB
+per-client limits. Those are ceilings, not reservations or a guarantee that
+the hosts have enough memory.
+
+The files retain their existing placement: 20 clients use local Compose,
+50 use mon5 and mon6, and 90 use mon5, mon6 and mon3. Thus changes in
+placement, network driver, hardware, and collection method affect a
+comparison; it does not isolate client count alone. Use the same model,
+training settings and per-client limits, rerun each case, and record
+concurrent host activity. The 90-client configuration permits all 90
+clients to evaluate concurrently.
+
+Before attempting the larger runs, `minst_20_calibration.yaml` provides a
+five-client local pilot using the first five 20-client partitions and the
+same resource limits. It is not a five-client comparison experiment.
+On mon5, first check that the host has ample available memory and that
+port 9090 is free. Do not start it alongside another experiment. Then:
+
+```bash
+sudo docker compose -f deploy/compose/scalability/m4ml/minst_20_calibration.yaml up -d --no-build
+```
+
+In another terminal monitor `free -h`, `sudo docker stats --no-stream` and
+the pilot's client logs repeatedly through training and evaluation. For
+example:
+
+```bash
+sudo docker compose -f deploy/compose/scalability/m4ml/minst_20_calibration.yaml ps -a
+sudo docker compose -f deploy/compose/scalability/m4ml/minst_20_calibration.yaml logs --tail 100 super_node_0
+```
+
+Record per-client peak observed memory, host available memory, swap, client
+failures, and restarts. Docker stats is a snapshot and can miss peaks;
+five clients do not establish the peak with 90 concurrent clients. Stop
+the pilot if available memory falls dangerously, swap grows rapidly, or
+clients fail:
+
+```bash
+sudo docker compose -f deploy/compose/scalability/m4ml/minst_20_calibration.yaml stop -t 0
+```
+
+After collecting logs, `docker compose` with the same file and `down`
+removes the pilot's containers and network but not named volumes. Do not
+start the 90-client run based on this pilot alone: its worker placements
+allow 35 clients each, potentially exceeding host RAM even with the current
+2 GB caps. A 1 GB host margin is not reliable protection for shared users.
+The runner does not automatically monitor host memory or stop a run under
+pressure; establish an appropriate budget and monitoring procedure before
+scaling up. Lowering a container cap can kill the client rather than slow it
+down, and may make a run invalid.
 
 The former matrix generator and its Bash/collector workflow have been
 removed. [EVALUATION_PLAN.md](EVALUATION_PLAN.md) and

@@ -56,12 +56,12 @@ def apply_transforms(batch):
     batch["data"] = transformed
     return batch
 
-def load_train_data():
+def load_train_data(batch_size: int):
     partition = load_from_disk("partition_train").with_transform(apply_transforms)
-    trainloader = DataLoader(partition,batch_size=32,shuffle=True)
+    trainloader = DataLoader(partition,batch_size=batch_size,shuffle=True)
     return trainloader
 
-def load_eval_data():
+def load_eval_data(batch_size: int):
     eval_path = Path("partition_eval")
     partitions = sorted(
         (
@@ -78,7 +78,7 @@ def load_eval_data():
     else:
         partition = load_from_disk(str(eval_path))
     partition = partition.with_transform(apply_transforms)
-    testloader = DataLoader(partition,batch_size=32,shuffle=False)
+    testloader = DataLoader(partition,batch_size=batch_size,shuffle=False)
     return testloader
 
 def load_data(partition_id: int, num_partitions: int,batch_size: int):

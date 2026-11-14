@@ -9,6 +9,7 @@ import json
 import os
 import re
 import signal
+import subprocess
 import sys
 import tempfile
 import time
@@ -18,17 +19,18 @@ from pathlib import Path
 
 if __package__:
     from .run_compose import (
-        ANSI, EXIT, ROOT, command, parse_training, positive,
+        ANSI, EXIT, ROOT, ROUND_PROGRESS, command, parse_training, positive,
         prepare_output_directory, report_progress, summarize_network, traffic_service,
     )
 else:
     from run_compose import (
-        ANSI, EXIT, ROOT, command, parse_training, positive,
+        ANSI, EXIT, ROOT, ROUND_PROGRESS, command, parse_training, positive,
         prepare_output_directory, report_progress, summarize_network, traffic_service,
     )
 
 SAMPLER_SOURCE = Path(__file__).with_name("swarm_network_sampler.py")
 AVAILABLE = re.compile(r"configure_train:\s*Sampled\s+\d+\s+nodes\s+\(out of\s+(\d+)\)")
+AGGREGATE = re.compile(r"aggregate_(train|evaluate):\s*Received\s+(\d+)\s+results?\s+and\s+(\d+)\s+failures?")
 
 
 def docker(*args: str, check: bool = True, timeout: float = 30):
@@ -74,6 +76,21 @@ def start_sampler(name: str, node: str, stack: str, services: list[str],
 
 def sampler_log(name: str):
     return docker("service", "logs", "--raw", name, check=False, timeout=30)
+
+
+def capture_result(operation, *args, **kwargs) -> subprocess.CompletedProcess[str]:
+    try:
+        return operation(*args, **kwargs)
+    except (RuntimeError, OSError) as exc:
+        timeout = exc.__cause__
+        stdout = stderr = ""
+        if isinstance(timeout, subprocess.TimeoutExpired):
+            def text(value):
+                return value.decode("utf-8", errors="replace") if isinstance(value, bytes) else value or ""
+
+            stdout = text(timeout.stdout)
+            stderr = text(timeout.stderr)
+        return subprocess.CompletedProcess(args, 1, stdout, f"{stderr}\n{exc}".strip())
 
 
 def wait_for_samplers(samplers: dict[str, str], deadline: float) -> None:
@@ -152,6 +169,22 @@ def participation(text: str, expected_clients: int, expected_rounds: int | None)
     }
 
 
+def aggregation_failures(text: str) -> list[dict]:
+    failures = []
+    current_round = None
+    for line in ANSI.sub("", text).splitlines():
+        round_match = ROUND_PROGRESS.search(line)
+        if round_match:
+            current_round = int(round_match.group(1))
+        match = AGGREGATE.search(line)
+        if match and int(match.group(3)):
+            failures.append({
+                "round": current_round, "phase": match.group(1),
+                "results": int(match.group(2)), "failures": int(match.group(3)),
+            })
+    return failures
+
+
 def staged_override(services: list[str], replicas: int) -> str:
     delayed = [name for name in services if name in {"superlink", "monitor"}
                or name.startswith(("super_node_", "supernode_", "super-node-"))]
@@ -191,20 +224,32 @@ def wait_for_toxics(stack: str, deadline: float) -> None:
 
 def collect(path: Path, config: str, output: Path, stack: str, services: list[str],
             samplers: dict[str, str], interval: float, started: float,
-            sampled_until: float, initial_errors: list[str]) -> tuple[bool, list[str]]:
+            sampled_until: float, initial_errors: list[str], *,
+            summary_only: bool = False) -> tuple[bool, list[str]]:
     output.mkdir(parents=True, exist_ok=False)
     logs = output / "logs"
     logs.mkdir()
     errors = list(initial_errors)
+    status_path = output / "status.json"
+    status_path.write_text(json.dumps({
+        "status": "partial",
+        "training_completed": None,
+        "started_at": datetime.fromtimestamp(started, timezone.utc).isoformat(),
+        "compose_file": str(path),
+        "stack": stack,
+        "service_log_scope": "superlink_only" if summary_only else "all",
+        "traffic_metrics": "unavailable",
+        "errors": ["Result collection did not finish."],
+    }, indent=2) + "\n", encoding="utf-8")
     (output / "compose.yaml").write_bytes(path.read_bytes())
     (output / "compose.config.yaml").write_text(config, encoding="utf-8")
-    ps = docker("stack", "ps", stack, "--no-trunc", check=False)
+    ps = capture_result(docker, "stack", "ps", stack, "--no-trunc", check=False)
     (logs / "containers.txt").write_text(ps.stdout + ps.stderr, encoding="utf-8")
     if ps.returncode:
-        errors.append(f"Could not collect stack tasks: {ps.stderr.strip()}")
-    ps_json = docker("stack", "ps", stack, "--no-trunc", "--format", "{{json .}}", check=False)
+        errors.append(f"Could not collect stack tasks: {ps.stderr.strip() or f'exit code {ps.returncode}'}")
+    ps_json = capture_result(docker, "stack", "ps", stack, "--no-trunc", "--format", "{{json .}}", check=False)
     if ps_json.returncode:
-        errors.append(f"Could not verify task placement: {ps_json.stderr.strip()}")
+        errors.append(f"Could not verify task placement: {ps_json.stderr.strip() or f'exit code {ps_json.returncode}'}")
     else:
         try:
             for line in ps_json.stdout.splitlines():
@@ -214,15 +259,35 @@ def collect(path: Path, config: str, output: Path, stack: str, services: list[st
         except (ValueError, KeyError, TypeError) as exc:
             errors.append(f"Could not parse stack task placement: {exc}")
 
-    for service in services:
-        result = docker("service", "logs", "--timestamps", f"{stack}_{service}", check=False, timeout=60)
+    def collect_service(service: str) -> None:
+        result = capture_result(docker, "service", "logs", "--timestamps",
+                                f"{stack}_{service}", check=False, timeout=60)
         (logs / f"{service}.log").write_text(result.stdout + result.stderr, encoding="utf-8")
         if result.returncode:
-            errors.append(f"Could not collect {service} logs: {result.stderr.strip()}")
+            errors.append(f"Could not collect {service} logs: {result.stderr.strip() or f'exit code {result.returncode}'}")
         if service.startswith(("super_node_", "supernode_", "super-node-")):
             for line in result.stdout.splitlines():
                 if "[M4ML] Client train task failed" in line or "[M4ML] Client evaluate task failed" in line:
                     errors.append(f"{service}: {ANSI.sub('', line)}")
+
+    collect_service("superlink")
+
+    samples: list[dict] = []
+    sampler_errors: set[str] = set()
+    for node, name in samplers.items():
+        result = capture_result(sampler_log, name)
+        (logs / f"sampler_{node}.log").write_text(result.stdout + result.stderr, encoding="utf-8")
+        if result.returncode:
+            sampler_errors.add(f"{node}: could not collect sampler logs: "
+                               f"{result.stderr.strip() or f'exit code {result.returncode}'}")
+        node_samples, node_errors, ready = parse_sampler_logs(node, result.stdout, services)
+        samples.extend(sample for sample in node_samples if sample["timestamp"] <= sampled_until)
+        sampler_errors.update(node_errors)
+        if not ready:
+            sampler_errors.add(f"{node}: sampler readiness marker missing")
+        state = capture_result(docker, "service", "ps", name, "--format", "{{.CurrentState}}", check=False)
+        if state.returncode or not state.stdout.splitlines() or not state.stdout.splitlines()[0].startswith("Running"):
+            sampler_errors.add(f"{node}: sampler was not running at collection: {state.stderr.strip()} {state.stdout.strip()}")
 
     superlink_text = (logs / "superlink.log").read_text(encoding="utf-8", errors="replace")
     training = parse_training(superlink_text)
@@ -230,6 +295,7 @@ def collect(path: Path, config: str, output: Path, stack: str, services: list[st
     client_count = sum(service.startswith(("super_node_", "supernode_", "super-node-"))
                        for service in services)
     training["participation"] = participation(superlink_text, client_count, training["configured_rounds"])
+    training["aggregation_failures"] = aggregation_failures(superlink_text)
     with (output / "metrics.csv").open("w", newline="", encoding="utf-8") as file:
         writer = csv.DictWriter(file, fieldnames=[
             "round", "elapsed_s", "train_loss", "eval_loss", "eval_acc",
@@ -244,22 +310,8 @@ def collect(path: Path, config: str, output: Path, stack: str, services: list[st
         errors.append("Flower completion and all configured rounds could not be verified.")
     if not training["participation"]["all_clients_available_each_round"]:
         errors.append("Expected client availability in every training round could not be verified.")
-
-    samples: list[dict] = []
-    sampler_errors: set[str] = set()
-    for node, name in samplers.items():
-        result = sampler_log(name)
-        (logs / f"sampler_{node}.log").write_text(result.stdout + result.stderr, encoding="utf-8")
-        if result.returncode:
-            sampler_errors.add(f"{node}: could not collect sampler logs: {result.stderr.strip()}")
-        node_samples, node_errors, ready = parse_sampler_logs(node, result.stdout, services)
-        samples.extend(sample for sample in node_samples if sample["timestamp"] <= sampled_until)
-        sampler_errors.update(node_errors)
-        if not ready:
-            sampler_errors.add(f"{node}: sampler readiness marker missing")
-        state = docker("service", "ps", name, "--format", "{{.CurrentState}}", check=False)
-        if state.returncode or not state.stdout.splitlines() or not state.stdout.splitlines()[0].startswith("Running"):
-            sampler_errors.add(f"{node}: sampler was not running at collection: {state.stderr.strip()} {state.stdout.strip()}")
+    if training["aggregation_failures"]:
+        errors.append("Flower reported failed client replies during aggregation; inspect training_summary.json.")
     traffic_services = [service for service in services if traffic_service(service)]
     network = summarize_network(samples, traffic_services, sampled_until, interval, sampler_errors)
     network["sampling_nodes"] = list(samplers)
@@ -277,6 +329,10 @@ def collect(path: Path, config: str, output: Path, stack: str, services: list[st
     incomplete_network = bool(network["missing_services"] or network["counter_reset_container_ids"] or sampler_errors)
     if incomplete_network:
         errors.append("Network sampling incomplete; inspect network_summary.json.")
+    if not summary_only:
+        for service in services:
+            if service != "superlink":
+                collect_service(service)
     status = {
         "status": "partial" if errors else "collected",
         "training_completed": training["finished_rounds"] is not None,
@@ -284,10 +340,11 @@ def collect(path: Path, config: str, output: Path, stack: str, services: list[st
         "collected_at": datetime.now(timezone.utc).isoformat(),
         "compose_file": str(path),
         "stack": stack,
+        "service_log_scope": "superlink_only" if summary_only else "all",
         "traffic_metrics": "partial" if incomplete_network else "sampled_lower_bounds",
         "errors": errors,
     }
-    (output / "status.json").write_text(json.dumps(status, indent=2) + "\n", encoding="utf-8")
+    status_path.write_text(json.dumps(status, indent=2) + "\n", encoding="utf-8")
     return not errors, errors
 
 
@@ -297,6 +354,8 @@ def main() -> int:
     parser.add_argument("--stack-name", default="minst")
     parser.add_argument("--nodes", nargs="+", required=True, help="exact hostnames of every node that may run stack tasks")
     parser.add_argument("--sampler-image", default="node:v2.0", help="Python 3 image available locally on every sampler node")
+    parser.add_argument("--summary-only", action="store_true",
+                        help="skip non-SuperLink service logs; retain summaries, SuperLink and sampler logs")
     parser.add_argument("-o", "--output-dir", type=Path, default=Path("results/runs/manual"))
     parser.add_argument("--timeout-seconds", type=positive, default=14400)
     parser.add_argument("--sample-interval-seconds", type=positive, default=1.0)
@@ -349,20 +408,30 @@ def main() -> int:
             docker("stack", "deploy", "--resolve-image", "never", "-c", str(path), args.stack_name,
                    timeout=max(0.1, deadline - time.monotonic()))
         next_progress = time.monotonic() + 30
+        last_poll_error = None
         while time.monotonic() < deadline:
-            result = docker("service", "logs", f"{args.stack_name}_superlink", check=False,
-                            timeout=min(30, max(0.1, deadline - time.monotonic())))
+            result = capture_result(docker, "service", "logs", f"{args.stack_name}_superlink", check=False,
+                                    timeout=min(30, max(0.1, deadline - time.monotonic())))
             matches = EXIT.findall(result.stdout)
             if matches:
                 if int(matches[-1]) != 0:
                     errors.append(f"Flower run CLI exited with code {matches[-1]}.")
                 break
+            if result.returncode:
+                message = result.stderr.strip() or f"exit code {result.returncode}"
+                if message != last_poll_error:
+                    print(f"WARNING: Could not read Flower logs; retrying: {message}", file=sys.stderr, flush=True)
+                    last_poll_error = message
+            else:
+                last_poll_error = None
             if time.monotonic() >= next_progress:
                 report_progress(result.stdout, time.monotonic() - (deadline - args.timeout_seconds))
                 next_progress = time.monotonic() + 30
             time.sleep(min(5, max(0, deadline - time.monotonic())))
         else:
             errors.append(f"Timed out after {args.timeout_seconds:g} seconds.")
+            if last_poll_error:
+                errors.append(f"Last Flower log polling error: {last_poll_error}")
     except (RuntimeError, OSError, KeyboardInterrupt) as exc:
         errors.append("Interrupted." if isinstance(exc, KeyboardInterrupt) else str(exc))
     finally:
@@ -370,9 +439,11 @@ def main() -> int:
         try:
             if stack_started:
                 collected, errors = collect(path, config, output, args.stack_name, services, samplers,
-                                            args.sample_interval_seconds, started, sampled_until, errors)
-        except (RuntimeError, OSError, ValueError) as exc:
-            errors.append(f"Result collection failed: {exc}")
+                                            args.sample_interval_seconds, started, sampled_until, errors,
+                                            summary_only=args.summary_only)
+        except (RuntimeError, OSError, ValueError, KeyboardInterrupt) as exc:
+            errors.append("Result collection interrupted." if isinstance(exc, KeyboardInterrupt)
+                          else f"Result collection failed: {exc}")
         finally:
             if stack_started:
                 try:

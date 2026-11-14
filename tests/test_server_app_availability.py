@@ -36,6 +36,7 @@ class ServerAppAvailabilityTests(unittest.TestCase):
         self.module, self.fedavg = load_server_app()
         self.context = types.SimpleNamespace(run_config={
             "fraction_train": 0.8, "num_server_rounds": 2, "learning_rate": 0.01,
+            "batch_size": 8,
         })
 
     def test_explicit_minimum_waits_and_keeps_sampling_fraction(self):
@@ -59,6 +60,14 @@ class ServerAppAvailabilityTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     self.module.main(MagicMock(), self.context)
                 self.fedavg.assert_not_called()
+
+    def test_global_evaluation_uses_configured_batch_size(self):
+        self.module.test_fn.return_value = (0.5, 0.75)
+        with patch.dict("os.environ", {}, clear=True):
+            self.module.main(MagicMock(), self.context)
+        callback = self.fedavg.return_value.start.call_args.kwargs["evaluate_fn"]
+        callback(1, MagicMock())
+        self.module.load_eval_data.assert_called_once_with(8)
 
 
 if __name__ == "__main__":

@@ -632,7 +632,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        - node.hostname == mon5
+        - node.hostname == mon3.lab.cs.uni-potsdam.de
       resources:
         limits:
           cpus: '1.5'
@@ -659,7 +659,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        - node.hostname == mon5
+        - node.hostname == mon3.lab.cs.uni-potsdam.de
       resources:
         limits:
           cpus: '1.5'
@@ -1631,7 +1631,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        - node.hostname == mon6
+        - node.hostname == mon3.lab.cs.uni-potsdam.de
       resources:
         limits:
           cpus: '1.5'
@@ -1658,7 +1658,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        - node.hostname == mon6
+        - node.hostname == mon3.lab.cs.uni-potsdam.de
       resources:
         limits:
           cpus: '1.5'
@@ -1685,7 +1685,7 @@ services:
       placement:
         constraints:
         - node.labels.gpu == true
-        - node.hostname == mon6
+        - node.hostname == mon3.lab.cs.uni-potsdam.de
       resources:
         limits:
           cpus: '1.5'

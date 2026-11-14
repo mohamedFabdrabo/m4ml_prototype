@@ -37,7 +37,7 @@ def train(msg: Message, context: Context):
             exit(1)
         print(f"[M4ML] Client train task using device={device}", flush=True)
         model.to(device)
-        trainloader = load_train_data()
+        trainloader = load_train_data(context.run_config["batch_size"])
         print(
             f"[M4ML] Client train data loaded: examples={len(trainloader.dataset)}, "
             f"batches={len(trainloader)}",
@@ -93,7 +93,7 @@ def evaluate(msg: Message, context: Context):
         print(f"[M4ML] Client evaluate task using device={device}", flush=True)
         model.to(device)
 
-        valloader = load_eval_data()
+        valloader = load_eval_data(context.run_config["batch_size"])
         print(
             f"[M4ML] Client evaluation data loaded: examples={len(valloader.dataset)}, "
             f"batches={len(valloader)}",
