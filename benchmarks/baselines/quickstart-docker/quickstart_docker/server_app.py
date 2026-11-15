@@ -4,12 +4,14 @@ import os
 import sys
 import time
 import traceback
+from collections.abc import Iterable
 from functools import partial
 
 import torch
-from flwr.app import ArrayRecord, ConfigRecord,Context, Message, MetricRecord, RecordDict
+from flwr.app import ArrayRecord, ConfigRecord,Context, Message, MessageType, MetricRecord, RecordDict
 from flwr.serverapp import Grid, ServerApp
 from flwr.serverapp.strategy import FedAvg
+from flwr.supercore.run import Run
 from quickstart_docker.task import test as test_fn
 from quickstart_docker.task import Net, load_data, load_train_data, load_eval_data
 
@@ -19,6 +21,77 @@ from quickstart_docker.task import Net
 # Create ServerApp
 app = ServerApp()
 
+
+class EvaluationBatchGrid(Grid):
+    """Delegate Grid operations, sending evaluation messages in sequential batches."""
+
+    def __init__(self, grid: Grid, fraction: float) -> None:
+        if not 0 < fraction <= 1:
+            raise ValueError("evaluation_batch_fraction must be greater than 0 and at most 1")
+        self._grid = grid
+        self._fraction = fraction
+
+    def set_run(self, run: Run) -> None:
+        self._grid.set_run(run)
+
+    @property
+    def run(self) -> Run:
+        return self._grid.run
+
+    def create_message(
+        self, content: RecordDict, message_type: str, dst_node_id: int,
+        group_id: str, ttl: float | None = None,
+    ) -> Message:
+        return self._grid.create_message(content, message_type, dst_node_id, group_id, ttl)
+
+    def get_node_ids(self) -> Iterable[int]:
+        return self._grid.get_node_ids()
+
+    def get_nodes(self):
+        return self._grid.get_nodes()
+
+    def push_messages(self, messages: Iterable[Message]) -> Iterable[str]:
+        return self._grid.push_messages(messages)
+
+    def pull_messages(self, message_ids: Iterable[str]) -> Iterable[Message]:
+        return self._grid.pull_messages(message_ids)
+
+    def send_and_receive(
+        self, messages: Iterable[Message], *, timeout: float | None = None,
+    ) -> Iterable[Message]:
+        messages = list(messages)
+        if not messages:
+            return self._grid.send_and_receive(messages, timeout=timeout)
+        evaluation = [message.metadata.message_type == MessageType.EVALUATE for message in messages]
+        if not any(evaluation):
+            return self._grid.send_and_receive(messages, timeout=timeout)
+        if not all(evaluation):
+            raise ValueError("Cannot batch mixed evaluation and non-evaluation messages")
+
+        batch_size = max(1, int(len(messages) * self._fraction))
+        total_batches = (len(messages) + batch_size - 1) // batch_size
+        deadline = None if timeout is None else time.monotonic() + timeout
+        replies = []
+        for offset in range(0, len(messages), batch_size):
+            remaining = None if deadline is None else deadline - time.monotonic()
+            if remaining is not None and remaining <= 0:
+                raise TimeoutError("Client evaluation timed out before all batches were sent")
+            batch = messages[offset:offset + batch_size]
+            print(
+                f"[M4ML] Client evaluation batch {offset // batch_size + 1}/{total_batches}: "
+                f"{len(batch)} clients",
+                flush=True,
+            )
+            batch_replies = list(self._grid.send_and_receive(batch, timeout=remaining))
+            if len(batch_replies) != len(batch):
+                raise TimeoutError(
+                    f"Client evaluation batch returned {len(batch_replies)}/{len(batch)} replies; "
+                    "remaining batches were not sent"
+                )
+            replies.extend(batch_replies)
+        return replies
+
+
 @app.main()
 def main(grid: Grid, context: Context) -> None:
     """Main entry point for the ServerApp."""
@@ -27,6 +100,8 @@ def main(grid: Grid, context: Context) -> None:
     fraction_train: float = context.run_config["fraction_train"]
     num_rounds: int = context.run_config["num_server_rounds"]
     lr: float = context.run_config["learning_rate"]
+    evaluation_batch_fraction: float = context.run_config["evaluation_batch_fraction"]
+    evaluation_grid = EvaluationBatchGrid(grid, evaluation_batch_fraction)
     algorithm = os.environ.get("M4ML_ALGORITHM", "FedAvg")
     proximal_mu = float(os.environ.get("M4ML_PROXIMAL_MU", "1.0"))
     if algorithm not in {"FedAvg", "FedProx"}:
@@ -37,7 +112,8 @@ def main(grid: Grid, context: Context) -> None:
         proximal_mu = 0.0
     print(
         f"[M4ML] ServerApp starting: algorithm={algorithm}, rounds={num_rounds}, "
-        f"fraction_train={fraction_train}, proximal_mu={proximal_mu}",
+        f"fraction_train={fraction_train}, evaluation_batch_fraction={evaluation_batch_fraction}, "
+        f"proximal_mu={proximal_mu}",
         flush=True,
     )
 
@@ -68,7 +144,7 @@ def main(grid: Grid, context: Context) -> None:
     run_started = time.monotonic()
     try:
         result = strategy.start(
-            grid=grid,
+            grid=evaluation_grid,
             initial_arrays=arrays,
             num_rounds=num_rounds,
             train_config=ConfigRecord({"lr": lr, "proximal_mu": proximal_mu}),

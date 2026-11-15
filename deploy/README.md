@@ -108,6 +108,12 @@ behavior: the baseline impairs Flower gRPC rather than middleware AMQP traffic.
 Prometheus scrapes the Flower proxy. RabbitMQ and the middleware monitor and
 processes are intentionally absent.
 
+The separate `scalability/flower/minst_90.yaml` is a Swarm comparison for
+the direct 90-client M4ML stack. It uses direct Flower connections without
+Toxiproxy or Prometheus and preserves the 90-client datasets, node placements,
+and per-client limits. Run it with `experiments/run_swarm.py` as documented in
+[`experiments/README.md`](../experiments/README.md).
+
 For example, from the repository root:
 
 ```bash

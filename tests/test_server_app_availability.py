@@ -13,6 +13,7 @@ SERVER_APP = (Path(__file__).resolve().parents[1] / "benchmarks/baselines/"
 def load_server_app():
     app_api = MagicMock()
     server_api = MagicMock()
+    server_api.Grid = type("Grid", (), {})
     server_api.ServerApp.return_value.main.return_value = lambda function: function
     strategy_api = MagicMock()
     modules = {
@@ -23,6 +24,8 @@ def load_server_app():
         "flwr.serverapp.strategy": strategy_api,
         "quickstart_docker": MagicMock(),
         "quickstart_docker.task": MagicMock(),
+        "flwr.supercore": MagicMock(),
+        "flwr.supercore.run": MagicMock(),
     }
     spec = importlib.util.spec_from_file_location("test_server_app", SERVER_APP)
     module = importlib.util.module_from_spec(spec)
@@ -36,7 +39,7 @@ class ServerAppAvailabilityTests(unittest.TestCase):
         self.module, self.fedavg = load_server_app()
         self.context = types.SimpleNamespace(run_config={
             "fraction_train": 0.8, "num_server_rounds": 2, "learning_rate": 0.01,
-            "batch_size": 8,
+            "batch_size": 8, "evaluation_batch_fraction": 0.2,
         })
 
     def test_explicit_minimum_waits_and_keeps_sampling_fraction(self):
@@ -68,6 +71,14 @@ class ServerAppAvailabilityTests(unittest.TestCase):
         callback = self.fedavg.return_value.start.call_args.kwargs["evaluate_fn"]
         callback(1, MagicMock())
         self.module.load_eval_data.assert_called_once_with(8)
+
+    def test_strategy_uses_configured_evaluation_batch_grid(self):
+        grid = MagicMock()
+        with patch.dict("os.environ", {}, clear=True), \
+             patch.object(self.module, "EvaluationBatchGrid") as batch_grid:
+            self.module.main(grid, self.context)
+        batch_grid.assert_called_once_with(grid, 0.2)
+        self.assertIs(self.fedavg.return_value.start.call_args.kwargs["grid"], batch_grid.return_value)
 
 
 if __name__ == "__main__":

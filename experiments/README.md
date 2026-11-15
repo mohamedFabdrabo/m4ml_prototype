@@ -95,6 +95,24 @@ sudo -E python3 experiments/run_swarm.py \
   --output-dir results/runs/scalability/m4ml
 ```
 
+For the native Flower comparison to the direct 90-client MatchFL stack:
+
+```bash
+sudo -E python3 experiments/run_swarm.py \
+  -f deploy/compose/scalability/flower/minst_90.yaml \
+  --stack-name flower90 \
+  --nodes mon5 mon6 mon3.lab.cs.uni-potsdam.de \
+  -o results/runs/scalability/flower/minst90 \
+  --summary-only
+```
+
+This Flower stack uses the same app, 90-client dataset, client GPU/CPU/memory
+limits and node placements as the direct MatchFL stack. Its SuperNodes connect
+directly to SuperLink; it has no MatchFL, RabbitMQ, monitor or Toxiproxy.
+Use the same Flower run configuration for both experiments. Network counters
+cover different service topologies and should be compared by role, not as
+identical traffic paths.
+
 By default the stack name is `minst`; use `--stack-name` to choose another.
 The runner refuses to replace an existing stack with that name. Stop the
 existing stack yourself before running this command if you intend to reuse
@@ -154,6 +172,24 @@ sample is the full count.
 The quickstart app uses `batch_size` from its Flower run configuration for
 client training, client evaluation, and server-side evaluation. Changing it
 changes training and timing; use the same value across comparison runs.
+
+`evaluation_batch_fraction` in the quickstart Flower configuration limits
+each concurrent group of client evaluations. For example, `0.20` evaluates
+90 available clients in groups of 18, one group after another. All selected
+clients are scheduled once per round and Flower aggregates their replies
+together as usual; this does not change `fraction_train`. Group size is the
+fraction of selected clients rounded down, with a minimum of one. The default
+Flower strategy selects all currently available clients for evaluation; set
+`M4ML_MIN_AVAILABLE_NODES` to the expected count to wait for them. If a batch
+times out without all replies, remaining batches are not sent and the run
+fails rather than overlapping potentially still-running evaluations. Failed
+replies are still reported by Flower and make runner results partial.
+
+Use the same evaluation setting across comparison runs. Smaller groups can
+increase round duration and reduce evaluation peaks, but do not cap training
+concurrency or eliminate baseline service memory, so they cannot guarantee
+against host OOM. The supplied Swarm stacks bind-mount the updated application
+on the SuperLink, so they do not require an image rebuild for this change.
 
 The result directory has the same core files described above, with stack task
 status and service logs in `logs/` and an additional `node` column in
