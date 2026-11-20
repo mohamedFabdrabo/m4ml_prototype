@@ -8,7 +8,7 @@ import torch
 from flwr.app import ArrayRecord, Context, Message, MetricRecord, RecordDict
 from flwr.clientapp import ClientApp
 
-from quickstart_docker.task import Net, load_data, load_train_data, load_eval_data
+from quickstart_docker.task import Net, load_data, load_train_data, load_eval_data, seed_client
 from quickstart_docker.task import test as test_fn
 from quickstart_docker.task import train as train_fn
 
@@ -23,6 +23,7 @@ def train(msg: Message, context: Context):
     task_started = time.monotonic()
     print("[M4ML] Client train task started", flush=True)
     try:
+        seed_client(context.run_config["seed"], msg.content["config"]["server-round"])
         # Load the model and initialize it with the received weights
         state_dict = msg.content["arrays"].to_torch_state_dict()
         model = Net(
@@ -82,6 +83,7 @@ def evaluate(msg: Message, context: Context):
     task_started = time.monotonic()
     print("[M4ML] Client evaluate task started", flush=True)
     try:
+        seed_client(context.run_config["seed"], msg.content["config"]["server-round"])
         # Load the model and initialize it with the received weights
         state_dict = msg.content["arrays"].to_torch_state_dict()
         model = Net(

@@ -13,7 +13,7 @@ from flwr.serverapp import Grid, ServerApp
 from flwr.serverapp.strategy import FedAvg
 from flwr.supercore.run import Run
 from quickstart_docker.task import test as test_fn
-from quickstart_docker.task import Net, load_data, load_train_data, load_eval_data
+from quickstart_docker.task import Net, load_data, load_train_data, load_eval_data, seed_randomness
 
 
 from quickstart_docker.task import Net
@@ -100,6 +100,8 @@ def main(grid: Grid, context: Context) -> None:
     fraction_train: float = context.run_config["fraction_train"]
     num_rounds: int = context.run_config["num_server_rounds"]
     lr: float = context.run_config["learning_rate"]
+    seed: int = context.run_config["seed"]
+    seed_randomness(seed)
     evaluation_batch_fraction: float = context.run_config["evaluation_batch_fraction"]
     evaluation_grid = EvaluationBatchGrid(grid, evaluation_batch_fraction)
     algorithm = os.environ.get("M4ML_ALGORITHM", "FedAvg")
@@ -113,7 +115,7 @@ def main(grid: Grid, context: Context) -> None:
     print(
         f"[M4ML] ServerApp starting: algorithm={algorithm}, rounds={num_rounds}, "
         f"fraction_train={fraction_train}, evaluation_batch_fraction={evaluation_batch_fraction}, "
-        f"proximal_mu={proximal_mu}",
+        f"seed={seed}, proximal_mu={proximal_mu}",
         flush=True,
     )
 

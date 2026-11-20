@@ -39,7 +39,7 @@ class ServerAppAvailabilityTests(unittest.TestCase):
         self.module, self.fedavg = load_server_app()
         self.context = types.SimpleNamespace(run_config={
             "fraction_train": 0.8, "num_server_rounds": 2, "learning_rate": 0.01,
-            "batch_size": 8, "evaluation_batch_fraction": 0.2,
+            "batch_size": 8, "evaluation_batch_fraction": 0.2, "seed": 42,
         })
 
     def test_explicit_minimum_waits_and_keeps_sampling_fraction(self):
@@ -79,6 +79,16 @@ class ServerAppAvailabilityTests(unittest.TestCase):
             self.module.main(grid, self.context)
         batch_grid.assert_called_once_with(grid, 0.2)
         self.assertIs(self.fedavg.return_value.start.call_args.kwargs["grid"], batch_grid.return_value)
+
+    def test_seed_is_applied_before_model_creation(self):
+        order = MagicMock()
+        order.attach_mock(self.module.seed_randomness, "seed")
+        order.attach_mock(self.module.Net, "model")
+        with patch.dict("os.environ", {}, clear=True):
+            self.module.main(MagicMock(), self.context)
+        self.assertEqual(order.mock_calls[0].args, (42,))
+        self.assertEqual(order.mock_calls[0][0], "seed")
+        self.assertEqual(order.mock_calls[1][0], "model")
 
 
 if __name__ == "__main__":

@@ -53,10 +53,12 @@ class BatchSizeTests(unittest.TestCase):
             "quickstart_docker.task": task,
         }
         client = load_module("client_app", modules)
-        context = types.SimpleNamespace(run_config={"batch_size": 8, "local_epochs": 1})
+        context = types.SimpleNamespace(run_config={"batch_size": 8, "local_epochs": 1, "seed": 42})
         message = MagicMock()
-        message.content["config"]["lr"] = 0.01
-        message.content["config"]["proximal_mu"] = 0.0
+        message.content = {
+            "arrays": MagicMock(),
+            "config": {"lr": 0.01, "proximal_mu": 0.0, "server-round": 3},
+        }
         task.train.return_value = 1.0
 
         client.train(message, context)
@@ -64,6 +66,37 @@ class BatchSizeTests(unittest.TestCase):
 
         task.load_train_data.assert_called_once_with(8)
         task.load_eval_data.assert_called_once_with(8)
+        self.assertEqual(task.seed_client.call_args_list, [unittest.mock.call(42, 3)] * 2)
+
+    def test_client_seed_is_stable_per_partition_and_round(self):
+        torch = MagicMock()
+        nn = MagicMock()
+        nn.Module = object
+        torch.nn = nn
+        modules = {name: MagicMock() for name in (
+            "numpy", "torch.nn.functional", "torch.utils", "torch.utils.data",
+            "torchvision", "torchvision.transforms", "flwr_datasets",
+            "flwr_datasets.partitioner", "datasets", "PIL",
+        )}
+        modules.update({"torch": torch, "torch.nn": nn})
+        task = load_module("task", modules)
+
+        with patch.object(task.Path, "read_text", return_value='{"_fingerprint":"client-a"}'), \
+             patch.object(task, "seed_randomness") as seed:
+            task.seed_client(42, 1)
+            task.seed_client(42, 1)
+            task.seed_client(42, 2)
+            self.assertEqual(seed.call_args_list[0], seed.call_args_list[1])
+            self.assertNotEqual(seed.call_args_list[0], seed.call_args_list[2])
+            first = seed.call_args_list[0]
+        with patch.object(task.Path, "read_text", return_value='{"_fingerprint":"client-b"}'), \
+             patch.object(task, "seed_randomness") as seed:
+            task.seed_client(42, 1)
+            self.assertNotEqual(first, seed.call_args)
+        with self.assertRaises(ValueError):
+            task.seed_client(-1, 1)
+        with self.assertRaises(ValueError):
+            task.seed_client(42, 0)
 
 
 if __name__ == "__main__":

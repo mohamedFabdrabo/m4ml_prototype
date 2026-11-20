@@ -1,0 +1,1406 @@
+# Native Flower 50-client Swarm comparison aligned to MatchFL host placement.
+version: '3.8'
+services:
+  superlink:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      FLWR_DISABLE_RUNTIME_DEPENDENCY_INSTALLATION: '1'
+      M4ML_NUM_CLASSES: '10'
+      M4ML_INPUT_CHANNELS: '1'
+      M4ML_MIN_AVAILABLE_NODES: '50'
+    volumes:
+    - ../../../flower/config.toml:/root/.flwr/config.toml:ro
+    - ../../../../benchmarks/baselines/quickstart-docker:/quickstart-docker
+    - ../../../../datasets/mnist-partitions/50clients/data/test:/quickstart-docker/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.role == manager
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+    working_dir: /quickstart-docker
+    command:
+    - bash
+    - -lc
+    - |
+      set -eu
+      flower-superlink --insecure --host 0.0.0.0 --port 9093 &
+      superlink_pid=$$!
+      cleanup() {
+        kill "$$superlink_pid" 2>/dev/null || true
+        wait "$$superlink_pid" 2>/dev/null || true
+      }
+      trap cleanup EXIT
+      until python -c "import socket; socket.create_connection(('127.0.0.1', 9093), 2).close()" 2>/dev/null; do
+        if ! kill -0 "$$superlink_pid" 2>/dev/null; then
+          wait "$$superlink_pid"
+          exit 1
+        fi
+        sleep 1
+      done
+      echo "[M4ML] Flower run CLI started"
+      set +e
+      flwr run . remote-deployment --stream
+      run_exit_code=$$?
+      set -e
+      echo "[M4ML] Flower run CLI exited with code $$run_exit_code"
+      wait "$$superlink_pid"
+  super_node_0:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_0:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_0:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon5
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_1:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_1:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_1:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon5
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_2:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_2:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_2:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon5
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_3:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_3:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_3:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon5
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_4:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_4:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_4:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon5
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_5:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_5:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_5:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon5
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_6:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_6:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_6:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon5
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_7:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_7:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_7:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon5
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_8:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_8:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_8:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon5
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_9:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_9:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_9:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon5
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_10:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_10:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_10:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon5
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_11:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_11:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_11:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon5
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_12:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_12:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_12:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon5
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_13:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_13:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_13:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon5
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_14:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_14:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_14:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon5
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_15:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_15:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_15:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon5
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_16:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_16:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_16:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon5
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_17:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_17:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_17:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon5
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_18:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_18:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_18:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon5
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_19:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_19:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_19:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon6
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_20:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_20:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_20:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon6
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_21:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_21:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_21:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon6
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_22:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_22:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_22:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon6
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_23:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_23:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_23:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon6
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_24:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_24:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_24:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon6
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_25:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_25:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_25:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon6
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_26:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_26:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_26:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon6
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_27:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_27:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_27:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon6
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_28:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_28:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_28:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon6
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_29:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_29:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_29:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon6
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_30:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_30:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_30:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon6
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_31:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_31:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_31:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon6
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_32:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_32:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_32:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon6
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_33:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_33:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_33:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon6
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_34:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_34:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_34:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon6
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_35:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_35:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_35:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon6
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_36:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_36:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_36:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon6
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_37:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_37:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_37:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon6
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_38:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_38:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_38:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon6
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_39:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_39:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_39:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon6
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_40:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_40:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_40:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon6
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_41:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_41:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_41:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon6
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_42:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_42:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_42:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon6
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_43:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_43:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_43:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon6
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_44:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_44:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_44:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon6
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_45:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_45:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_45:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon6
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_46:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_46:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_46:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon6
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_47:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_47:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_47:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon6
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_48:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_48:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_48:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon6
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+  super_node_49:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+    - ../../../../datasets/mnist-partitions/50clients/data/train/partition_49:/partition_train:ro
+    - ../../../../datasets/mnist-partitions/50clients/data/test/partition_49:/partition_eval:ro
+    deploy:
+      placement:
+        constraints:
+        - node.labels.gpu == true
+        - node.hostname == mon6
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+    command:
+    - bash
+    - -c
+    - until python -c "import socket; socket.create_connection(('superlink', 9092), 2).close()" 2>/dev/null; do
+      sleep 2; done; exec flower-supernode --insecure --superlink superlink:9092
+networks:
+  flwr-network:
+    driver: overlay
+    ipam:
+      config:
+      - subnet: 10.0.50.0/24

@@ -82,6 +82,47 @@ must not be compared directly. Missing historical container samples and
 buffered per-round timestamps cannot be reconstructed; rerun the experiments
 to obtain the new measurements.
 
+### Paired proxy variants
+
+The table identifies the proxy-enabled and direct file for each system; paths are relative to
+`deploy/compose/scalability/` and use the `.yaml` extension.
+
+| Cases | Flower with proxy | Flower direct | MatchFL with proxy | MatchFL direct |
+|---|---|---|---|---|
+| `minst_5`, `minst_10`, `minst_20`, `cifar100_5`, `cifar100_10` | `flower/<case>` | `flower/<case>_no_proxy` | `m4ml/<case>` | `m4ml/<case>_no_proxy` |
+| `minst_50` | `flower/minst_50_with_proxy` | `flower/minst_50_no_proxy` | `m4ml/minst_50` | `m4ml/minst_50_no_proxy` |
+| `minst_90` | `flower/minst_90_with_proxy` | `flower/minst_90` | `m4ml/minst_90` | `m4ml/minst_90_no_proxy` |
+
+Use the aligned Flower 50-client files in the table: unlike the original
+`flower/minst_50.yaml`, they place client 19 on mon6, matching MatchFL
+(19 clients on mon5 and 31 on mon6).
+
+Proxy-enabled cases use the same `TOXICS_PROFILE_DIR` profile, but Flower
+proxies gRPC and MatchFL proxies RabbitMQ AMQP. The same toxic settings
+therefore do not guarantee equivalent network effects. The default profile
+injects an upstream timeout; set `TOXICS_PROFILE_DIR` to the absolute path of
+`deploy/resources/toxic_profiles/none` for pass-through. Scalability variants
+do not deploy Prometheus; the runners do not collect its time series. Reusable
+scrape configurations remain under `deploy/resources/`. MatchFL still requires
+RabbitMQ without Toxiproxy.
+
+Use `run_compose.py` for the five smaller local cases and `run_swarm.py` for
+the 50- and 90-client Swarm cases. All comparisons should use the same
+Flower run settings and be run sequentially on equivalent hardware.
+
+All paired cases wait for their configured client count before sampling;
+each client container has a 2 GB memory limit. The shared Flower app sets
+`seed = 42` in `benchmarks/baselines/quickstart-docker/pyproject.toml`.
+It seeds server model initialization and Python sampling, and derives
+client/round-specific shuffle seeds from the saved training partition
+fingerprints. Use the same seed and identical partitions for each paired
+comparison; for independent repeats, vary the seed between pairs. New runners
+record the logged seed in `training_summary.json` when available. This does
+not guarantee identical selected partitions or bitwise results: Flower node
+IDs/order, client availability, GPU operations, and message timing may vary.
+Evaluation still covers all available clients in sequential batches, subject
+to failures.
+
 ### Swarm experiments
 
 `run_swarm.py` is a separate runner for Swarm stack files. It does not modify
@@ -264,6 +305,16 @@ removed. [EVALUATION_PLAN.md](EVALUATION_PLAN.md) and
 the current runner.
 
 ### Analysis scripts
+
+Open [analysis/scalability.ipynb](analysis/scalability.ipynb) with a Python
+kernel containing pandas, PyYAML and matplotlib to crawl the scalability runs
+into a per-run table and plot Flower versus M4ML completion times and traffic.
+It reads both `results/runs/scalability` (normal) and `results/runs/noise`
+(noisy); these are folder labels, not independently verified noise settings.
+It reports sampled traffic, timing, accuracy and configuration metadata,
+including missing data and measurement limitations. The graphs include
+completed training runs with partial collection status, mark them separately
+and include them in the means; inspect their errors before comparison.
 
 `analysis/gpu_usage/`, `analysis/message_overhead/`, and `analysis/plots/`
 contain independent plotting and historical analysis utilities. They are not

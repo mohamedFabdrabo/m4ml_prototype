@@ -1,5 +1,8 @@
 """quickstart-docker: A Flower / PyTorch app."""
 
+import hashlib
+import json
+import random
 from pathlib import Path
 
 import numpy as np
@@ -12,6 +15,28 @@ from torch.utils.data import DataLoader, TensorDataset
 from torchvision.transforms import Compose, Normalize, ToTensor
 from datasets import concatenate_datasets, load_from_disk
 from PIL import Image as PILImage
+
+
+def seed_randomness(seed: int) -> None:
+    if not isinstance(seed, int) or isinstance(seed, bool) or not 0 <= seed < 2**32:
+        raise ValueError("seed must be an integer between 0 and 4294967295")
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+
+
+def seed_client(seed: int, server_round: int) -> None:
+    if not isinstance(seed, int) or isinstance(seed, bool) or not 0 <= seed < 2**32:
+        raise ValueError("seed must be an integer between 0 and 4294967295")
+    if not isinstance(server_round, int) or isinstance(server_round, bool) or server_round < 1:
+        raise ValueError("server-round must be a positive integer")
+    state = json.loads(Path("partition_train/state.json").read_text(encoding="utf-8"))
+    fingerprint = state["_fingerprint"]
+    if not isinstance(fingerprint, str) or not fingerprint:
+        raise ValueError("training partition fingerprint must be a non-empty string")
+    digest = hashlib.sha256(f"{seed}:{server_round}:{fingerprint}".encode()).digest()
+    seed_randomness(int.from_bytes(digest[:4], "big"))
+
 
 class Net(nn.Module):
     def __init__(self, num_classes: int = 10, in_channels: int = 3):

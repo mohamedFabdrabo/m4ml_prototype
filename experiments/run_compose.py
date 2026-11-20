@@ -58,6 +58,7 @@ def parse_training(text: str) -> dict:
     configured = exit_code = None
     algorithm = None
     proximal_mu = None
+    seed = None
     current = 0
     started = ended = None
     strategy_elapsed = None
@@ -80,6 +81,9 @@ def parse_training(text: str) -> dict:
             match = re.search(r"\[M4ML\] Algorithm: ([A-Za-z]+); proximal_mu=(" + NUMBER + r")", line)
         if match:
             algorithm, proximal_mu = match.group(1), float(match.group(2))
+        match = re.search(r"ServerApp starting:.*?\bseed=(\d+)", line)
+        if match:
+            seed = int(match.group(1))
         match = re.search(r"ServerApp strategy completed in (" + NUMBER + r")s", line)
         if match:
             strategy_elapsed = float(match.group(1))
@@ -117,6 +121,7 @@ def parse_training(text: str) -> dict:
         "cli_exit_code": exit_code,
         "algorithm": algorithm,
         "proximal_mu": proximal_mu,
+        "seed": seed,
         "serverapp_errors": app_errors,
         "flower_elapsed_s": round(ended - started, 3) if started is not None and ended is not None else None,
         "flower_elapsed_scope": "CLI start to CLI exit, from container log timestamps",

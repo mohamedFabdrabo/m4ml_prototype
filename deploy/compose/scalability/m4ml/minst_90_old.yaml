@@ -37,23 +37,6 @@ services:
       restart_policy:
         condition: on-failure
         delay: 5s
-  prometheus:
-    image: prom/prometheus:latest
-    volumes:
-    - ../../../resources/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-    - prometheus-data:/prometheus
-    command:
-    - --config.file=/etc/prometheus/prometheus.yml
-    - --storage.tsdb.path=/prometheus
-    networks:
-    - flwr-network
-    deploy:
-      placement:
-        constraints:
-        - node.role == manager
-      restart_policy:
-        condition: on-failure
-        delay: 5s
   rabbitmq:
     image: rabbit_plug:management
     networks:
@@ -2548,5 +2531,3 @@ networks:
     ipam:
       config:
         - subnet: 10.0.50.0/24
-volumes:
-  prometheus-data: {}

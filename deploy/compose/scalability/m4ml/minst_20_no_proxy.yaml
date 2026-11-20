@@ -1,22 +1,12 @@
-name: m4ml20direct
+# no_proxy variant of minst_20.yaml; original workload is unchanged.
+name: flower_standard
 services:
-  prometheus:
-    image: prom/prometheus:latest
-    volumes:
-    - ./minst_90_prometheus.yml:/etc/prometheus/prometheus.yml
-    - prometheus-data:/prometheus
-    ports:
-    - 127.0.0.1:9090:9090
-    command:
-    - --config.file=/etc/prometheus/prometheus.yml
-    - --storage.tsdb.path=/prometheus
-    networks:
-    - flwr-network
   rabbitmq:
     image: rabbit_plug:management
     build:
       context: ../../../docker
       dockerfile: Dockerfile_rabbit
+    container_name: rabbitmq
     networks:
     - flwr-network
   monitor:
@@ -24,6 +14,7 @@ services:
     build:
       context: ../../../docker
       dockerfile: Dockerfile_node_pytorch_mon
+    container_name: monitor
     networks:
     - flwr-network
     depends_on:
@@ -33,10 +24,10 @@ services:
     volumes:
     - ../../../flower/config.toml:/root/.flwr/config.toml
     - ../../../../app/build/install/app:/opt/japp
-    command: bash -c "/opt/japp/bin/app monitor --rbmq-host=rabbitmq --strictness=0.80
-      --max-synonyms=10"
+    command: bash -c "/opt/japp/bin/app monitor --rbmq-host=rabbitmq --strictness=0.80 --max-synonyms=10"
   superlink:
     image: node:v2.0
+    container_name: superlink
     depends_on:
     - rabbitmq
     networks:
@@ -46,8 +37,8 @@ services:
     - FLWR_DISABLE_RUNTIME_DEPENDENCY_INSTALLATION=1
     - M4ML_LOG_DIR=/var/log/m4ml
     - M4ML_NUM_CLASSES=10
-    - M4ML_INPUT_CHANNELS=1
     - M4ML_MIN_AVAILABLE_NODES=20
+    - M4ML_INPUT_CHANNELS=1
     volumes:
     - ../../../flower/config.toml:/root/.flwr/config.toml
     - ../../../../benchmarks/baselines/quickstart-docker:/quickstart-docker
@@ -64,14 +55,12 @@ services:
             capabilities:
             - gpu
     working_dir: /quickstart-docker
-    command: bash -c "/opt/japp/bin/app server --rbmq-host=rabbitmq --query-path=/opt/query.rq
-      --cmd=\"flower-superlink --insecure --host 0.0.0.0 --port 9093\""
+    command: bash -c "/opt/japp/bin/app server --rbmq-host=rabbitmq --query-path=/opt/query.rq --cmd=\"flower-superlink
+      --insecure --host 0.0.0.0 --port 9093\""
   super_node_0:
     image: node:v2.0
     networks:
     - flwr-network
-    depends_on:
-    - rabbitmq
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
@@ -90,14 +79,14 @@ services:
             count: all
             capabilities:
             - gpu
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl
-      --cmd=\"flower-supernode --insecure --superlink localhost:9095\""
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
+      --insecure --superlink localhost:9095\""
+    depends_on:
+    - rabbitmq
   super_node_1:
     image: node:v2.0
     networks:
     - flwr-network
-    depends_on:
-    - rabbitmq
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
@@ -116,14 +105,14 @@ services:
             count: all
             capabilities:
             - gpu
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl
-      --cmd=\"flower-supernode --insecure --superlink localhost:9095\""
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
+      --insecure --superlink localhost:9095\""
+    depends_on:
+    - rabbitmq
   super_node_2:
     image: node:v2.0
     networks:
     - flwr-network
-    depends_on:
-    - rabbitmq
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
@@ -142,14 +131,14 @@ services:
             count: all
             capabilities:
             - gpu
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl
-      --cmd=\"flower-supernode --insecure --superlink localhost:9095\""
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
+      --insecure --superlink localhost:9095\""
+    depends_on:
+    - rabbitmq
   super_node_3:
     image: node:v2.0
     networks:
     - flwr-network
-    depends_on:
-    - rabbitmq
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
@@ -168,14 +157,14 @@ services:
             count: all
             capabilities:
             - gpu
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl
-      --cmd=\"flower-supernode --insecure --superlink localhost:9095\""
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
+      --insecure --superlink localhost:9095\""
+    depends_on:
+    - rabbitmq
   super_node_4:
     image: node:v2.0
     networks:
     - flwr-network
-    depends_on:
-    - rabbitmq
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
@@ -194,14 +183,14 @@ services:
             count: all
             capabilities:
             - gpu
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl
-      --cmd=\"flower-supernode --insecure --superlink localhost:9095\""
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
+      --insecure --superlink localhost:9095\""
+    depends_on:
+    - rabbitmq
   super_node_5:
     image: node:v2.0
     networks:
     - flwr-network
-    depends_on:
-    - rabbitmq
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
@@ -220,14 +209,14 @@ services:
             count: all
             capabilities:
             - gpu
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl
-      --cmd=\"flower-supernode --insecure --superlink localhost:9095\""
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
+      --insecure --superlink localhost:9095\""
+    depends_on:
+    - rabbitmq
   super_node_6:
     image: node:v2.0
     networks:
     - flwr-network
-    depends_on:
-    - rabbitmq
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
@@ -246,14 +235,14 @@ services:
             count: all
             capabilities:
             - gpu
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl
-      --cmd=\"flower-supernode --insecure --superlink localhost:9095\""
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
+      --insecure --superlink localhost:9095\""
+    depends_on:
+    - rabbitmq
   super_node_7:
     image: node:v2.0
     networks:
     - flwr-network
-    depends_on:
-    - rabbitmq
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
@@ -272,14 +261,14 @@ services:
             count: all
             capabilities:
             - gpu
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl
-      --cmd=\"flower-supernode --insecure --superlink localhost:9095\""
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
+      --insecure --superlink localhost:9095\""
+    depends_on:
+    - rabbitmq
   super_node_8:
     image: node:v2.0
     networks:
     - flwr-network
-    depends_on:
-    - rabbitmq
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
@@ -298,14 +287,14 @@ services:
             count: all
             capabilities:
             - gpu
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl
-      --cmd=\"flower-supernode --insecure --superlink localhost:9095\""
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
+      --insecure --superlink localhost:9095\""
+    depends_on:
+    - rabbitmq
   super_node_9:
     image: node:v2.0
     networks:
     - flwr-network
-    depends_on:
-    - rabbitmq
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
@@ -324,14 +313,14 @@ services:
             count: all
             capabilities:
             - gpu
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl
-      --cmd=\"flower-supernode --insecure --superlink localhost:9095\""
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
+      --insecure --superlink localhost:9095\""
+    depends_on:
+    - rabbitmq
   super_node_10:
     image: node:v2.0
     networks:
     - flwr-network
-    depends_on:
-    - rabbitmq
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
@@ -350,14 +339,14 @@ services:
             count: all
             capabilities:
             - gpu
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl
-      --cmd=\"flower-supernode --insecure --superlink localhost:9095\""
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
+      --insecure --superlink localhost:9095\""
+    depends_on:
+    - rabbitmq
   super_node_11:
     image: node:v2.0
     networks:
     - flwr-network
-    depends_on:
-    - rabbitmq
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
@@ -376,14 +365,14 @@ services:
             count: all
             capabilities:
             - gpu
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl
-      --cmd=\"flower-supernode --insecure --superlink localhost:9095\""
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
+      --insecure --superlink localhost:9095\""
+    depends_on:
+    - rabbitmq
   super_node_12:
     image: node:v2.0
     networks:
     - flwr-network
-    depends_on:
-    - rabbitmq
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
@@ -402,14 +391,14 @@ services:
             count: all
             capabilities:
             - gpu
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl
-      --cmd=\"flower-supernode --insecure --superlink localhost:9095\""
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
+      --insecure --superlink localhost:9095\""
+    depends_on:
+    - rabbitmq
   super_node_13:
     image: node:v2.0
     networks:
     - flwr-network
-    depends_on:
-    - rabbitmq
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
@@ -428,14 +417,14 @@ services:
             count: all
             capabilities:
             - gpu
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl
-      --cmd=\"flower-supernode --insecure --superlink localhost:9095\""
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
+      --insecure --superlink localhost:9095\""
+    depends_on:
+    - rabbitmq
   super_node_14:
     image: node:v2.0
     networks:
     - flwr-network
-    depends_on:
-    - rabbitmq
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
@@ -454,14 +443,14 @@ services:
             count: all
             capabilities:
             - gpu
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl
-      --cmd=\"flower-supernode --insecure --superlink localhost:9095\""
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
+      --insecure --superlink localhost:9095\""
+    depends_on:
+    - rabbitmq
   super_node_15:
     image: node:v2.0
     networks:
     - flwr-network
-    depends_on:
-    - rabbitmq
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
@@ -480,14 +469,14 @@ services:
             count: all
             capabilities:
             - gpu
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl
-      --cmd=\"flower-supernode --insecure --superlink localhost:9095\""
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
+      --insecure --superlink localhost:9095\""
+    depends_on:
+    - rabbitmq
   super_node_16:
     image: node:v2.0
     networks:
     - flwr-network
-    depends_on:
-    - rabbitmq
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
@@ -506,14 +495,14 @@ services:
             count: all
             capabilities:
             - gpu
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl
-      --cmd=\"flower-supernode --insecure --superlink localhost:9095\""
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
+      --insecure --superlink localhost:9095\""
+    depends_on:
+    - rabbitmq
   super_node_17:
     image: node:v2.0
     networks:
     - flwr-network
-    depends_on:
-    - rabbitmq
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
@@ -532,14 +521,14 @@ services:
             count: all
             capabilities:
             - gpu
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl
-      --cmd=\"flower-supernode --insecure --superlink localhost:9095\""
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
+      --insecure --superlink localhost:9095\""
+    depends_on:
+    - rabbitmq
   super_node_18:
     image: node:v2.0
     networks:
     - flwr-network
-    depends_on:
-    - rabbitmq
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
@@ -558,14 +547,14 @@ services:
             count: all
             capabilities:
             - gpu
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl
-      --cmd=\"flower-supernode --insecure --superlink localhost:9095\""
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
+      --insecure --superlink localhost:9095\""
+    depends_on:
+    - rabbitmq
   super_node_19:
     image: node:v2.0
     networks:
     - flwr-network
-    depends_on:
-    - rabbitmq
     environment:
     - JAVA_TOOL_OPTIONS=-Xmx512m
     volumes:
@@ -584,9 +573,9 @@ services:
             count: all
             capabilities:
             - gpu
-    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl
-      --cmd=\"flower-supernode --insecure --superlink localhost:9095\""
+    command: bash -c "/opt/japp/bin/app client --rbmq-host=rabbitmq --model-path=/opt/model.ttl --cmd=\"flower-supernode
+      --insecure --superlink localhost:9095\""
+    depends_on:
+    - rabbitmq
 networks:
   flwr-network: null
-volumes:
-  prometheus-data: null

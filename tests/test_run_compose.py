@@ -69,6 +69,12 @@ class TrainingTests(unittest.TestCase):
         ))
         self.assertEqual((parsed["algorithm"], parsed["proximal_mu"]), ("FedProx", 1.0))
 
+    def test_seed_is_recorded_when_present(self):
+        self.assertIsNone(run_compose.parse_training(LOG)["seed"])
+        log = LOG.replace("fraction_train=0.8, proximal_mu=0.0",
+                          "fraction_train=0.8, seed=42, proximal_mu=0.0")
+        self.assertEqual(run_compose.parse_training(log)["seed"], 42)
+
 
 class NetworkTests(unittest.TestCase):
     def test_same_service_measurement_and_missing_or_reset_reporting(self):

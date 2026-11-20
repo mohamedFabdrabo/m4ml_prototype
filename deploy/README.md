@@ -96,22 +96,20 @@ the shared image and recreate the services after changing these dependencies:
 `scalability/m4ml/` cases: `minst_5`, `minst_10`, `minst_20`,
 `cifar100_5`, and `cifar100_10`. They use the same image, Flower app,
 dataset mounts, model dimensions, client counts, CPU/memory limits, and GPU
-reservations as their corresponding M4ML files. In particular, `minst_20`
-deliberately uses the same server evaluation dataset as its M4ML counterpart
-(the `5clients` test directory), while its clients use `20clients`.
+reservations as their corresponding M4ML files.
 
 The default toxic profile and `TOXICS_PROFILE_DIR` selection are identical to
 the M4ML files. The sidecar applies the same toxic JSON to `flower-proxy`
 instead of `rabbitmq-proxy`; SuperNodes connect through Toxiproxy to Flower's
 Fleet API. This preserves the configured impairment, not identical network
 behavior: the baseline impairs Flower gRPC rather than middleware AMQP traffic.
-Prometheus scrapes the Flower proxy. RabbitMQ and the middleware monitor and
-processes are intentionally absent.
+Prometheus, RabbitMQ and the middleware monitor and processes are intentionally
+absent from the Flower scalability files.
 
 The separate `scalability/flower/minst_90.yaml` is a Swarm comparison for
 the direct 90-client M4ML stack. It uses direct Flower connections without
-Toxiproxy or Prometheus and preserves the 90-client datasets, node placements,
-and per-client limits. Run it with `experiments/run_swarm.py` as documented in
+Toxiproxy and preserves the 90-client datasets, node placements, and per-client
+limits. Run it with `experiments/run_swarm.py` as documented in
 [`experiments/README.md`](../experiments/README.md).
 
 For example, from the repository root:
@@ -122,18 +120,15 @@ sudo -E python3 experiments/run_compose.py \
 ```
 
 The files require the referenced dataset partitions and NVIDIA GPU support.
-They use fixed container names and the same Prometheus port as the M4ML files;
-run comparisons sequentially, not simultaneously. The runner checks Flower's logs for completed rounds, since the CLI exit code
+They use fixed container names; run comparisons sequentially, not
+simultaneously. The runner checks Flower's logs for completed rounds, since the CLI exit code
 alone is not proof of a completed training run. See
 [`experiments/README.md`](../experiments/README.md) for traffic measurement
 scope and limitations.
 
-The five Flower files are generated from the current M4ML files; after changing
-those source scenarios, regenerate them using Python with PyYAML installed:
-
-```bash
-python scripts/generate_flower_scalability.py
-```
+For the paired proxy and direct filenames, seed settings, registration minimum,
+and monitoring limitations, see
+[`experiments/README.md`](../experiments/README.md#paired-proxy-variants).
 
 #### Provisional MNIST/10-client follow-up experiments
 
@@ -191,10 +186,18 @@ It lists alpha values 0, 0.1, 0.5, 1, and 100; transmission rates 2 and
 10 Mb/s; latencies varying from 200 to 400 ms across clients; jitter for 50%
 of clients; and FedProx straggler fractions 0.5 and 0.9 for dropout emulation.
 It does not specify the jitter magnitude or how clients are assigned individual
-network conditions. Clarify those choices before implementing paper-matched
-profiles; the four provisional toxics above are not an implementation of them.
-In particular, alpha 0 is not a valid positive Dirichlet concentration: ask
-how the paper intends that limiting case to be generated.
+network conditions. In particular, alpha 0 is not a valid positive Dirichlet
+concentration; clarify how the paper intends that limiting case to be generated.
+
+`resources/toxic_profiles/noise-fixed/` is a fixed, bidirectional approximation
+for network experiments: it applies 300 ms latency with 50 ms jitter and
+250 KB/s bandwidth (2 Mb/s) in both directions. Each toxic has toxicity 0.5.
+Set `TOXICS_PROFILE_DIR` to this directory to use it. Toxiproxy's toxicity is
+probabilistic and does not guarantee that exactly half of clients are impaired.
+These choices do not reproduce the paper's client-specific latency or jitter
+assignment. Flower proxies gRPC, while M4ML proxies RabbitMQ, so the resulting
+network effects are not directly equivalent. The four provisional toxics above
+are also exploratory profiles, not paper reproductions.
 
 The paper specifies 90 MNIST and 10 CIFAR-100 clients for its follow-up
 experiments and compares FedProx and FedBN. These user-requested MNIST
@@ -251,8 +254,7 @@ the 90-client stack.
 The stack files intentionally omit Compose `depends_on` and `build`, which
 Swarm does not apply during stack deployment. Services may start concurrently;
 in particular, verify Toxiproxy toxic-profile loading before collecting
-measurements. Prometheus is kept inside the Swarm network and is not published
-on a host port by these files. Do not deploy until the administrator approves
+measurements. Scalability stacks do not deploy Prometheus. Do not deploy until the administrator approves
 the required inter-node Swarm traffic and GPU runtime configuration.
 
 #### `deploy/compose/cifar/`
@@ -340,6 +342,7 @@ Configuration and test data mounted into deployments:
 | `example_query.rq` | Legacy CIFAR-10-shaped SPARQL example; scalability configs use dataset-specific queries below. |
 | `prometheus.yml` | Legacy Prometheus scrape configuration for existing deployments. |
 | `prometheus_flower.yml` | Flower-only scrape configuration, retaining only Flower-proxy metrics. |
+| `prometheus_rabbitmq.yml` | Reusable RabbitMQ-only Prometheus scrape configuration. |
 | `flower_proxy.json` | Toxiproxy pass-through proxy definition for the Flower SuperLink channel. |
 | `proxies.json` | Toxiproxy proxy definitions, including the RabbitMQ and Flower traffic paths. |
 | `test.ttl` | Legacy CIFAR-10-shaped RDF example; scalability configs use dataset-specific metadata below. |
