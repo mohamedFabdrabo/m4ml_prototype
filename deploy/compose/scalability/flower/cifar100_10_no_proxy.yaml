@@ -1,0 +1,271 @@
+# no_proxy variant of cifar100_10.yaml; original workload is unchanged.
+name: flower_scalability
+services:
+  superlink:
+    image: node:v2.0
+    container_name: superlink
+    networks:
+    - flwr-network
+    environment:
+    - FLWR_DISABLE_RUNTIME_DEPENDENCY_INSTALLATION=1
+    - M4ML_NUM_CLASSES=100
+    - M4ML_MIN_AVAILABLE_NODES=10
+    volumes:
+    - ../../../flower/config.toml:/root/.flwr/config.toml
+    - ../../../../benchmarks/baselines/quickstart-docker:/quickstart-docker
+    - ../../../../datasets/cifar100-partitions/10clients/data/test:/quickstart-docker/partition_eval
+    deploy:
+      resources:
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    working_dir: /quickstart-docker
+    command:
+    - bash
+    - -lc
+    - "set -eu\nflower-superlink --insecure --host 0.0.0.0 --port 9093 &\nsuperlink_pid=$!\ncleanup() {\n  kill\
+      \ \"$$superlink_pid\" 2>/dev/null || true\n  wait \"$$superlink_pid\" 2>/dev/null || true\n}\ntrap cleanup\
+      \ EXIT\nuntil python -c \"import socket; socket.create_connection(('127.0.0.1', 9093), 2).close()\" 2>/dev/null;\
+      \ do\n  if ! kill -0 \"$$superlink_pid\" 2>/dev/null; then\n    wait \"$$superlink_pid\"\n    exit 1\n  fi\n\
+      \  sleep 1\ndone\necho \"[M4ML] Flower run CLI started\"\nset +e\nflwr run . remote-deployment --stream\n\
+      run_exit_code=$?\nset -e\necho \"[M4ML] Flower run CLI exited with code $$run_exit_code\"\nwait \"$$superlink_pid\"\
+      \n"
+    build:
+      context: ../../../docker
+      dockerfile: Dockerfile_node_pytorch_mon
+    healthcheck:
+      test:
+      - CMD
+      - python
+      - -c
+      - import socket; socket.create_connection(('127.0.0.1', 9092), 2).close(); socket.create_connection(('127.0.0.1',
+        9093), 2).close()
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+  super_node_0:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    volumes:
+    - ../../../../datasets/cifar100-partitions/10clients/data/train/partition_0:/partition_train
+    - ../../../../datasets/cifar100-partitions/10clients/data/test/partition_0:/partition_eval
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink superlink:9092
+    depends_on:
+      superlink:
+        condition: service_healthy
+  super_node_1:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    volumes:
+    - ../../../../datasets/cifar100-partitions/10clients/data/train/partition_1:/partition_train
+    - ../../../../datasets/cifar100-partitions/10clients/data/test/partition_1:/partition_eval
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink superlink:9092
+    depends_on:
+      superlink:
+        condition: service_healthy
+  super_node_2:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    volumes:
+    - ../../../../datasets/cifar100-partitions/10clients/data/train/partition_2:/partition_train
+    - ../../../../datasets/cifar100-partitions/10clients/data/test/partition_2:/partition_eval
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink superlink:9092
+    depends_on:
+      superlink:
+        condition: service_healthy
+  super_node_3:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    volumes:
+    - ../../../../datasets/cifar100-partitions/10clients/data/train/partition_3:/partition_train
+    - ../../../../datasets/cifar100-partitions/10clients/data/test/partition_3:/partition_eval
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink superlink:9092
+    depends_on:
+      superlink:
+        condition: service_healthy
+  super_node_4:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    volumes:
+    - ../../../../datasets/cifar100-partitions/10clients/data/train/partition_4:/partition_train
+    - ../../../../datasets/cifar100-partitions/10clients/data/test/partition_4:/partition_eval
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink superlink:9092
+    depends_on:
+      superlink:
+        condition: service_healthy
+  super_node_5:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    volumes:
+    - ../../../../datasets/cifar100-partitions/10clients/data/train/partition_5:/partition_train
+    - ../../../../datasets/cifar100-partitions/10clients/data/test/partition_5:/partition_eval
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink superlink:9092
+    depends_on:
+      superlink:
+        condition: service_healthy
+  super_node_6:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    volumes:
+    - ../../../../datasets/cifar100-partitions/10clients/data/train/partition_6:/partition_train
+    - ../../../../datasets/cifar100-partitions/10clients/data/test/partition_6:/partition_eval
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink superlink:9092
+    depends_on:
+      superlink:
+        condition: service_healthy
+  super_node_7:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    volumes:
+    - ../../../../datasets/cifar100-partitions/10clients/data/train/partition_7:/partition_train
+    - ../../../../datasets/cifar100-partitions/10clients/data/test/partition_7:/partition_eval
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink superlink:9092
+    depends_on:
+      superlink:
+        condition: service_healthy
+  super_node_8:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    volumes:
+    - ../../../../datasets/cifar100-partitions/10clients/data/train/partition_8:/partition_train
+    - ../../../../datasets/cifar100-partitions/10clients/data/test/partition_8:/partition_eval
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink superlink:9092
+    depends_on:
+      superlink:
+        condition: service_healthy
+  super_node_9:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    volumes:
+    - ../../../../datasets/cifar100-partitions/10clients/data/train/partition_9:/partition_train
+    - ../../../../datasets/cifar100-partitions/10clients/data/test/partition_9:/partition_eval
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 2G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink superlink:9092
+    depends_on:
+      superlink:
+        condition: service_healthy
+networks:
+  flwr-network: null

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>M4ML API Documentation</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: Georgia, "Times New Roman", serif;
+        color: #20251f;
+        background: #f4f3ed;
+      }
+
+      body {
+        box-sizing: border-box;
+        max-width: 880px;
+        margin: 0 auto;
+        padding: 64px 28px;
+      }
+
+      header {
+        border-top: 6px solid #b54b32;
+        padding-top: 28px;
+      }
+
+      h1 {
+        max-width: 12ch;
+        margin: 0;
+        font-size: 48px;
+        font-weight: 500;
+        line-height: 1.05;
+      }
+
+      p {
+        max-width: 60ch;
+        color: #555c53;
+        font-family: Arial, sans-serif;
+        line-height: 1.6;
+      }
+
+      nav {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 16px;
+        margin-top: 48px;
+      }
+
+      a {
+        display: block;
+        min-height: 110px;
+        padding: 20px;
+        border: 1px solid #c9c9bf;
+        border-left: 5px solid #26735e;
+        background: #fffefa;
+        color: inherit;
+        text-decoration: none;
+      }
+
+      a:hover,
+      a:focus-visible {
+        border-color: #26735e;
+        outline: 2px solid #26735e;
+        outline-offset: 2px;
+      }
+
+      a strong {
+        display: block;
+        margin-bottom: 10px;
+        font-size: 22px;
+        font-weight: 500;
+      }
+
+      a span {
+        color: #555c53;
+        font-family: Arial, sans-serif;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+
+      @media (max-width: 520px) {
+        body {
+          padding: 36px 20px;
+        }
+
+        h1 {
+          font-size: 40px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>M4ML API Documentation</h1>
+      <p>Reference documentation for the M4ML application and library modules.</p>
+    </header>
+    <nav aria-label="API documentation modules">
+      <a href="app/">
+        <strong>Application</strong>
+        <span>Command-line entry point and application commands</span>
+      </a>
+      <a href="lib/">
+        <strong>Library</strong>
+        <span>Components, connectors, adapters, RDF tools, and message types</span>
+      </a>
+    </nav>
+  </body>
+</html>

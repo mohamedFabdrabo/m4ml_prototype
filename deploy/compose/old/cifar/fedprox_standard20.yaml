@@ -1,0 +1,428 @@
+name: fedprox_standard
+services:
+  superlink:
+    image: flower_fedprox:v1.0
+    container_name: superlink
+    build:
+      context: ../../docker/
+      dockerfile: Dockerfile_fedprox
+    networks:
+    - flwr-network
+    volumes:
+    - ../../../benchmarks/baselines/fedprox:/flower/baselines/fedprox
+    - ../../flower/config.toml:/root/.flwr/config.toml
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
+    deploy:
+      resources:
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: bash -c "flower-superlink --insecure & until (echo > /dev/tcp/localhost/9093);
+      do sleep 1; done; flwr run . remote-deployment --stream;exit 1"
+
+  supernode-0:
+    image: flower_fedprox:v1.0
+    networks:
+    - flwr-network
+    depends_on:
+    - superlink
+    volumes:
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2.0G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink superlink:9092 --node-config "partition-id=0"
+
+  supernode-1: 
+    image: flower_fedprox:v1.0
+    networks:
+    - flwr-network
+    depends_on:
+    - superlink
+    volumes:
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2.0G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink superlink:9092 --node-config "partition-id=1"
+  supernode-2: 
+    image: flower_fedprox:v1.0
+    networks:
+    - flwr-network
+    depends_on:
+    - superlink
+    volumes:
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2.0G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink superlink:9092 --node-config "partition-id=2"
+  supernode-3: 
+    image: flower_fedprox:v1.0
+    networks:
+    - flwr-network
+    depends_on:
+    - superlink
+    volumes:
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2.0G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink superlink:9092 --node-config "partition-id=3"
+  supernode-4: 
+    image: flower_fedprox:v1.0
+    networks:
+    - flwr-network
+    depends_on:
+    - superlink
+    volumes:
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2.0G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink superlink:9092 --node-config "partition-id=4"
+  supernode-5: 
+    image: flower_fedprox:v1.0
+    networks:
+    - flwr-network
+    depends_on:
+    - superlink
+    volumes:
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2.0G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink superlink:9092 --node-config "partition-id=5"
+  supernode-6: 
+    image: flower_fedprox:v1.0
+    networks:
+    - flwr-network
+    depends_on:
+    - superlink
+    volumes:
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2.0G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink superlink:9092 --node-config "partition-id=6"
+  supernode-7: 
+    image: flower_fedprox:v1.0
+    networks:
+    - flwr-network
+    depends_on:
+    - superlink
+    volumes:
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2.0G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink superlink:9092 --node-config "partition-id=7"
+  supernode-8: 
+    image: flower_fedprox:v1.0
+    networks:
+    - flwr-network
+    depends_on:
+    - superlink
+    volumes:
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2.0G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink superlink:9092 --node-config "partition-id=8"
+  supernode-9: 
+    image: flower_fedprox:v1.0
+    networks:
+    - flwr-network
+    depends_on:
+    - superlink
+    volumes:
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2.0G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink superlink:9092 --node-config "partition-id=9"
+  supernode-10: 
+    image: flower_fedprox:v1.0
+    networks:
+    - flwr-network
+    depends_on:
+    - superlink
+    volumes:
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2.0G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink superlink:9092 --node-config "partition-id=10"
+  supernode-11: 
+    image: flower_fedprox:v1.0
+    networks:
+    - flwr-network
+    depends_on:
+    - superlink
+    volumes:
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2.0G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink superlink:9092 --node-config "partition-id=11"
+  supernode-12: 
+    image: flower_fedprox:v1.0
+    networks:
+    - flwr-network
+    depends_on:
+    - superlink
+    volumes:
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2.0G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink superlink:9092 --node-config "partition-id=12"
+  supernode-13: 
+    image: flower_fedprox:v1.0
+    networks:
+    - flwr-network
+    depends_on:
+    - superlink
+    volumes:
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2.0G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink superlink:9092 --node-config "partition-id=13"
+  supernode-14: 
+    image: flower_fedprox:v1.0
+    networks:
+    - flwr-network
+    depends_on:
+    - superlink
+    volumes:
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2.0G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink superlink:9092 --node-config "partition-id=14"
+  supernode-15: 
+    image: flower_fedprox:v1.0
+    networks:
+    - flwr-network
+    depends_on:
+    - superlink
+    volumes:
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2.0G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink superlink:9092 --node-config "partition-id=15"
+  supernode-16: 
+    image: flower_fedprox:v1.0
+    networks:
+    - flwr-network
+    depends_on:
+    - superlink
+    volumes:
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2.0G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink superlink:9092 --node-config "partition-id=16"
+  supernode-17: 
+    image: flower_fedprox:v1.0
+    networks:
+    - flwr-network
+    depends_on:
+    - superlink
+    volumes:
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2.0G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink superlink:9092 --node-config "partition-id=17"
+  supernode-18: 
+    image: flower_fedprox:v1.0
+    networks:
+    - flwr-network
+    depends_on:
+    - superlink
+    volumes:
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2.0G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink superlink:9092 --node-config "partition-id=18"
+  supernode-19: 
+    image: flower_fedprox:v1.0
+    networks:
+    - flwr-network
+    depends_on:
+    - superlink
+    volumes:
+    - ../../../benchmarks/datasets/my_local_cifar:/data/cifar
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2.0G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink superlink:9092 --node-config "partition-id=19"
+networks:
+  flwr-network: null

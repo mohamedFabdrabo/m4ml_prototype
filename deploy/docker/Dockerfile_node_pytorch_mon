@@ -1,0 +1,12 @@
+FROM python:3.13
+
+ENV JAVA_HOME=/opt/java/openjdk
+COPY --from=eclipse-temurin:21 $JAVA_HOME $JAVA_HOME
+ENV PATH="${JAVA_HOME}/bin:${PATH}"
+
+RUN pip install --upgrade pip
+RUN pip install flwr==1.39.0
+
+RUN pip install torch==2.8.0 torchvision==0.23.0 --index-url https://download.pytorch.org/whl/cu128
+
+RUN pip install flwr-datasets[vision]==0.6.1

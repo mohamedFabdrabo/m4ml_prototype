@@ -1,0 +1,3 @@
+FROM node:v2.0
+
+RUN pip install rdflib==7.1.4

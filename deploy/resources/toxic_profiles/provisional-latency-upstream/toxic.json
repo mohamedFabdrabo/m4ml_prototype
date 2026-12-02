@@ -1,0 +1,10 @@
+{
+  "name": "latency-toxic-u",
+  "type": "latency",
+  "stream": "upstream",
+  "toxicity": 0.8,
+  "attributes": {
+    "latency": 200,
+    "jitter": 150
+  }
+}

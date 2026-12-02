@@ -1,0 +1,9 @@
+{
+  "name": "noise-bandwidth-upstream",
+  "type": "bandwidth",
+  "stream": "upstream",
+  "toxicity": 0.1,
+  "attributes": {
+    "rate": 125
+  }
+}

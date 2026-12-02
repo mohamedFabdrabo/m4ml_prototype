@@ -1,0 +1,9 @@
+{
+  "name": "rabbitmq-toxic",
+  "type": "timeout",
+  "stream": "upstream",
+  "toxicity": 0.5,
+  "attributes": {
+    "timeout": 100
+  }
+}

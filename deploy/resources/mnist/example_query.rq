@@ -1,0 +1,20 @@
+PREFIX cr: <http://mlcommons.org/croissant/>
+PREFIX sc: <https://schema.org/>
+
+SELECT DISTINCT ?val
+WHERE {
+  ?dataset a sc:Dataset ;
+           sc:identifier ?val ;
+           sc:name "MNIST" ;
+           sc:keywords "mnist" ;
+           sc:recordSet ?record_set .
+  ?record_set a cr:RecordSet ;
+              sc:field ?image_field, ?label_field .
+  ?image_field a cr:Field ;
+               sc:name "data" ;
+               sc:dataType sc:ImageObject ;
+               sc:source/sc:description "(28,28) uint8" .
+  ?label_field a cr:Field ;
+               sc:name "label" ;
+               sc:dataType sc:Integer .
+}

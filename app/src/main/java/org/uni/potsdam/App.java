@@ -27,6 +27,7 @@ class ConnectionOptions {
   int portRBMQ;
 }
 
+/** Command-line entry point for starting the M4ML server, client, or monitor. */
 @Command(
   name = "m4ml",
   subcommands = { App.ServerCmd.class, App.ClientCmd.class, App.MonitorCmd.class },
@@ -35,6 +36,12 @@ class ConnectionOptions {
 )
 public class App implements Runnable {
 
+  /**
+   * Splits a command string into arguments while preserving quoted arguments.
+   *
+   * @param command command line to tokenize; {@code null} or empty input returns {@code null}
+   * @return a process builder whose output can be captured by its process bundle, or {@code null}
+   */
   public static ProcessBuilder createProcess(String command) {
     if(command != null && !command.isEmpty()){
       List<String> list = new ArrayList<>();
@@ -44,21 +51,28 @@ public class App implements Runnable {
         else if (m.group(2) != null) list.add(m.group(2));
         else if (m.group(3) != null) list.add(m.group(3));
       }
-      return new ProcessBuilder(list).inheritIO();
+      return new ProcessBuilder(list);
     } else {
       return null;
     }
   }
 
+  /** Logger shared by the command-line commands. */
   public static final Logger log = LoggerFactory.getLogger(App.class);
 
   @Spec CommandSpec spec;
 
+  /**
+    * Runs the command-line application and exits with its result code.
+    *
+   * @param args command-line arguments
+   */
   public static void main(String[] args) {
     int exitCode = new CommandLine(new App()).execute(args);
     System.exit(exitCode);
   }
 
+  /** Reports a usage error when no subcommand is supplied. */
   @Override
   public void run() {
     throw new ParameterException(spec.commandLine(), "Missing required subcommand");
@@ -89,7 +103,10 @@ public class App implements Runnable {
       log.info("Starting Server");
       ProcessBuilder pb = App.createProcess(rawCommand);
       var server = new ServerManager(conn.hostRBMQ,conn.portRBMQ, pathToQuery,pb);
-      Runtime.getRuntime().addShutdownHook( new Thread(()-> server.stop()));
+      Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+        log.info("JVM shutdown hook invoked for server; stopping process manager");
+        server.stop();
+      }, "server-shutdown"));
       server.run();
       log.info("Closing Server");
     }
@@ -120,7 +137,10 @@ public class App implements Runnable {
       log.info("Starting Client");
       ProcessBuilder pb = App.createProcess(rawCommand);
       var client = new ClientManager(conn.hostRBMQ,conn.portRBMQ, maxTTL, pathToModel.getAbsolutePath(),pb);
-      Runtime.getRuntime().addShutdownHook( new Thread(()-> client.stop()));
+      Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+        log.info("JVM shutdown hook invoked for client; stopping process manager");
+        client.stop();
+      }, "client-shutdown"));
       client.run();
       log.info("Closing Client");
     }
@@ -140,7 +160,10 @@ public class App implements Runnable {
     public void run() {
       log.info("Starting Monitor");
       var monitor = new MonitorManager(conn.hostRBMQ,conn.portRBMQ, synonymStrictness, maxSynonyms, maxTTL);
-      Runtime.getRuntime().addShutdownHook( new Thread(()-> monitor.stop()));
+      Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+        log.info("JVM shutdown hook invoked for monitor; stopping process manager");
+        monitor.stop();
+      }, "monitor-shutdown"));
       monitor.run();
       log.info("Closing Monitor");
     }

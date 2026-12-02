@@ -1,0 +1,61 @@
+# Direct Flower FedAvg baseline for the CIFAR-100 selection experiment.
+name: flower_selection
+services:
+  superlink:
+    extends:
+      file: cifar100_10_no_proxy.yaml
+      service: superlink
+    image: m4ml-selection:v1
+    build:
+      context: ../../../docker
+      dockerfile: Dockerfile_m4ml_selection
+    environment:
+    - M4ML_LOG_DIR=/var/log/m4ml
+    - M4ML_ALGORITHM=FedAvg
+    - M4ML_SELECTION_MODE=random
+    volumes:
+    - ../../../../benchmarks/baselines/m4ml_selection:/quickstart-docker
+    - ../../../../datasets/cifar100-partitions/10clients/data/train:/partitions_train:ro
+    - ../../logs:/var/log/m4ml
+  super_node_0:
+    extends:
+      file: cifar100_10_no_proxy.yaml
+      service: super_node_0
+  super_node_1:
+    extends:
+      file: cifar100_10_no_proxy.yaml
+      service: super_node_1
+  super_node_2:
+    extends:
+      file: cifar100_10_no_proxy.yaml
+      service: super_node_2
+  super_node_3:
+    extends:
+      file: cifar100_10_no_proxy.yaml
+      service: super_node_3
+  super_node_4:
+    extends:
+      file: cifar100_10_no_proxy.yaml
+      service: super_node_4
+  super_node_5:
+    extends:
+      file: cifar100_10_no_proxy.yaml
+      service: super_node_5
+  super_node_6:
+    extends:
+      file: cifar100_10_no_proxy.yaml
+      service: super_node_6
+  super_node_7:
+    extends:
+      file: cifar100_10_no_proxy.yaml
+      service: super_node_7
+  super_node_8:
+    extends:
+      file: cifar100_10_no_proxy.yaml
+      service: super_node_8
+  super_node_9:
+    extends:
+      file: cifar100_10_no_proxy.yaml
+      service: super_node_9
+networks:
+  flwr-network: null

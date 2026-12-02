@@ -1,0 +1,46 @@
+name: flower_standard
+services:
+  superlink:
+    image: node:v2.0
+    build:
+      context: ../docker/
+      dockerfile: Dockerfile_node_pytorch_mon
+    container_name: superlink
+    networks:
+    - flwr-network
+    volumes:
+    - ../flower/config.toml:/root/.flwr/config.toml
+    - ../../benchmarks/baselines/quickstart-docker:/quickstart-docker
+    - ../flower/cifar-10-batches-py/data/test/server:/quickstart-docker/partition_eval
+    deploy:
+      resources:
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    working_dir: /quickstart-docker
+    command: bash -c "flower-superlink --insecure & until (echo > /dev/tcp/localhost/9093);
+      do sleep 1; done; flwr run . remote-deployment --stream"
+  supernode:
+    image: node:v2.0
+    networks:
+    - flwr-network
+    volumes:
+    - ../flower/cifar-10-batches-py/data/train/partition_0:/partition_train
+    - ../flower/cifar-10-batches-py/data/test/partition_0:/partition_eval
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 1.5G
+        reservations:
+          devices:
+          - driver: nvidia
+            count: all
+            capabilities:
+            - gpu
+    command: flower-supernode --insecure --superlink superlink:9092
+networks:
+  flwr-network: null

@@ -15,6 +15,7 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;        
 
+/** Base RabbitMQ connector for consuming, acknowledging, and publishing M4ML messages. */
 public abstract class Connector implements Connectable {
   
   // RabbitMQ
@@ -30,6 +31,12 @@ public abstract class Connector implements Connectable {
   protected ArrayBlockingQueue<Message> messageQueue;
   protected MessageConsumer consumer;
 
+  /**
+   * Creates a connector for a broker and incoming message queue.
+   * @param hostRBMQ RabbitMQ broker hostname
+   * @param port broker port
+   * @param queue queue receiving messages
+   */
   public Connector(String hostRBMQ,int port,ArrayBlockingQueue<Message> queue) {
     Objects.<String>requireNonNull(hostRBMQ,"RabbitMQ hostname must not be null");
 
@@ -44,6 +51,7 @@ public abstract class Connector implements Connectable {
     messageQueue = queue;
   }
 
+  /** Opens broker connections, channels, and message-consumer resources. */
   public void connect() {
     log.debug("Connecting to Broker");
     tryToExecute(() -> {
@@ -89,6 +97,11 @@ public abstract class Connector implements Connectable {
     });
   }
 
+  /**
+   * Polls for the next message, returning {@code null} when the poll times out.
+   * @return next received message, or {@code null} if no message arrived
+   * @throws InterruptedException if the waiting thread is interrupted
+   */
   public Message getNextMessage() throws InterruptedException{
     Message msg =  messageQueue.poll(TIMEOUT_SECONDS,TimeUnit.SECONDS);
 
@@ -102,6 +115,7 @@ public abstract class Connector implements Connectable {
     return null;
   }
 
+  /** Releases connector-specific broker resources before the connections close. */
   abstract void finish() throws IOException;
 
   /**
@@ -111,7 +125,14 @@ public abstract class Connector implements Connectable {
    * returns true, if the queue to which it was intended 
    * still exists.  
    */
+  /**
+   * Publishes a message and waits for broker confirmation.
+   * @param message message to publish
+   * @return {@code true} if routing succeeded
+   */
   public boolean publish(Message message) {
+    boolean discovery = message.type == MessageType.CLIENT_METADATA || message.type == MessageType.SERVER_QUERY;
+    long started = discovery ? System.nanoTime() : 0;
     tryToExecute(() -> {
       var properties = new AMQP.BasicProperties().builder().type(message.type.toString());
       if(message.correlationId != null ) {
@@ -134,12 +155,18 @@ public abstract class Connector implements Connectable {
       );
       outChannel.waitForConfirmsOrDie(PUBLISH_TIMEOUT_MILLIS);
     });
-    return !routingFailed.getAndSet(false);
+    boolean routed = !routingFailed.getAndSet(false);
+    if (discovery) {
+      log.info("[M4ML_TIMING] operation=broker_publish_confirm duration_ns={} type={} id={} message_id={} routed={}",
+          System.nanoTime() - started, message.type, message.id, message.correlationId, routed);
+    }
+    return routed;
   }
 
   /**
    * Close RabbitMQ connections if they are still open.
    */
+  /** Closes open channels and connections, preserving cleanup failures as suppressed exceptions. */
   @Override
   public void close() throws IOException {
     var masterException = new IOException();
@@ -164,6 +191,7 @@ public abstract class Connector implements Connectable {
     }
   }
 
+  /** Acknowledges a delivered message if it belongs to the current channel generation. */
   public void acknowledge(Message message) {
     if(message.channelVersion != this.channelVersion.get()) {
       return;
@@ -173,17 +201,21 @@ public abstract class Connector implements Connectable {
     });
   }
 
+  /** Converts RabbitMQ deliveries to M4ML messages and queues them for processing. */
   protected class MessageConsumer extends DefaultConsumer {
 
+    /** Creates a consumer bound to the supplied RabbitMQ channel. */
     public MessageConsumer(Channel channel) {
       super(channel);
     }
 
+    /** Logs broker-initiated consumer shutdown. */
     @Override
     public void handleShutdownSignal(String consumerTag,ShutdownSignalException sig) {
       log.warn("Consumer Shutdown");
     }
 
+    /** Converts a delivery and its metadata, then enqueues it for the component. */
     @Override
     public void handleDelivery(String consumerTag,
                                Envelope envelope,

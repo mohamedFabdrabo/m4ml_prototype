@@ -12,6 +12,10 @@ import com.google.protobuf.GeneratedMessage;
 
 import io.grpc.stub.StreamObserver;
 
+/**
+ * Converts Flower gRPC callback events into broker response messages.
+ * @param <T> generated Flower response message type
+ */
 public class CallbacksHandler<T extends  GeneratedMessage> implements StreamObserver<T> {
 
   private static final Logger log = LoggerFactory.getLogger(CallbacksHandler.class);
@@ -21,6 +25,11 @@ public class CallbacksHandler<T extends  GeneratedMessage> implements StreamObse
   private String correlationId;
   private ArrayBlockingQueue<Message> forwardQueue;
 
+  /**
+   * Creates a callback handler that returns results to the original message route.
+   * @param receivedMessage request whose routing metadata should be copied
+   * @param forwardQueue queue for generated response messages
+   */
   public CallbacksHandler(Message receivedMessage,
       ArrayBlockingQueue<Message> forwardQueue){
     this.method = receivedMessage.category;
@@ -29,6 +38,7 @@ public class CallbacksHandler<T extends  GeneratedMessage> implements StreamObse
     this.correlationId = receivedMessage.correlationId;
   }
 
+  /** Enqueues the serialized RPC response. */
   @Override
   public void onNext(T value) {
     // log.debug("SUPERLINK " + method + " CALL RETURNED ANSWER : " + value);
@@ -40,11 +50,13 @@ public class CallbacksHandler<T extends  GeneratedMessage> implements StreamObse
     forwardQueue.add(message);
 }
 
+  /** Logs a failure reported by the Flower RPC. */
   @Override
   public void onError(Throwable cause) {
     log.error("ERROR: " + cause);
   }
 
+  /** Logs completion of the Flower RPC stream. */
   @Override
   public void onCompleted() {
     log.info("SUPERLINK COMPLETED " + method);

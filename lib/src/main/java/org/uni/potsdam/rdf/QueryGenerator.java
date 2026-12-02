@@ -14,6 +14,7 @@ import org.uni.potsdam.protobuf.QueryGeneratorProto;
 import org.uni.potsdam.protobuf.RecordSetProto;
 import org.uni.potsdam.protobuf.StringListProto;
 
+/** Builds SPARQL discovery queries and serializes their criteria with Protocol Buffers. */
 public class QueryGenerator implements Serializable {
 
   record Field(String name,String dataType,String description,List<HashSet<String>> labels){}
@@ -28,6 +29,7 @@ public class QueryGenerator implements Serializable {
   private final Map<String,HashSet<String>> keywords = new HashMap<>();
   private final Map<String,Integer> labelCounts = new HashMap<>();
 
+  /** Adds a value to a set associated with a key in the supplied map. */
   public void update(Map<String,HashSet<String>> map,String fieldName,String synonym) {
     if(!map.containsKey(fieldName)) {
       map.put(fieldName,new HashSet<>());
@@ -35,18 +37,22 @@ public class QueryGenerator implements Serializable {
     map.get(fieldName).add(synonym);
   }
 
+  /** Adds a synonym for a record-field key such as {@code train:label}. */
   public void addSynonym(String fieldName,String synonym) {
     update(synonyms,fieldName,synonym);
   }
 
+  /** Requires a field to contain the specified keyword. */
   public void addKeyword(String name,String keyword) {
     update(keywords,name,keyword);
   }
 
+  /** Sets the minimum item count required for a field. */
   public void addLabelCounts(String fieldName,int count) {
     labelCounts.put(fieldName,count);
   }
 
+  /** Creates a query generator without global dataset size or date constraints. */
   public QueryGenerator() {
     this(null,null);
   }
@@ -54,6 +60,12 @@ public class QueryGenerator implements Serializable {
   /**
    * @param minDatasetSize Optional: minimum size in bytes/units.
    * @param minDate Optional: find datasets modified AFTER this date (ISO format).
+   */
+  /**
+   * Creates a query generator with optional global dataset constraints.
+   * @param minDatasetSize minimum dataset distribution size, or {@code null}
+   * @param minDate minimum modification date in ISO date-time format, or {@code null}
+   * @throws IllegalArgumentException if {@code minDate} is not an accepted ISO date-time
    */
   public QueryGenerator(Long minDatasetSize,String minDate) {
     if (minDate != null) {
@@ -63,11 +75,18 @@ public class QueryGenerator implements Serializable {
     this.minDate = minDate;
   }
 
+  /** Adds a software dependency requirement. */
   public QueryGenerator withDependencies(String name,String version,int order) {
     dependencies.put(name, new SoftwareReq(version,order));
     return this;
   }
 
+  /**
+   * Adds a record-set requirement if it is not already present.
+   * @param recordName record-set name
+   * @param size minimum sample size, or {@code null} for no size constraint
+   * @return this generator for method chaining
+   */
   public QueryGenerator withRecord(String recordName,Long size) {
     Objects.requireNonNull(recordName);
     if(!records.keySet().contains(recordName)) {
@@ -76,6 +95,15 @@ public class QueryGenerator implements Serializable {
     return this;
   }
 
+  /**
+   * Adds a field requirement to a record set.
+   * @param recordName record-set name
+   * @param name field name
+   * @param dataType IRI of the required field data type
+   * @param labels optional sets of acceptable label values
+   * @param description optional required source-description text
+   * @return this generator for method chaining
+   */
   public QueryGenerator withField(String recordName,String name,String dataType,List<HashSet<String>> labels,String description) {
     Objects.requireNonNull(dataType);
     Objects.requireNonNull(recordName);
@@ -85,6 +113,11 @@ public class QueryGenerator implements Serializable {
     return this;
   }
 
+  /**
+   * Builds the SPARQL query represented by the current criteria.
+   * @param findColumns whether to select matching column names instead of dataset identifiers
+   * @return SPARQL query text
+   */
   public String build(boolean findColumns) {
     StringBuilder sparql = new StringBuilder(2048);
     sparql.append("PREFIX sc: <").append(CroissantVocab.SC).append(">\n")
@@ -213,6 +246,10 @@ public class QueryGenerator implements Serializable {
     }
   }
 
+  /**
+   * Serializes query criteria to the Protocol Buffer wire format.
+   * @return serialized query criteria
+   */
   public byte[] serializeToProtobuf() {
     QueryGeneratorProto.Builder builder = QueryGeneratorProto.newBuilder();
 
@@ -247,6 +284,12 @@ public class QueryGenerator implements Serializable {
     return builder.build().toByteArray();
   }
 
+  /**
+   * Reconstructs query criteria from Protocol Buffer data.
+   * @param binaryData serialized query criteria
+   * @return reconstructed query generator
+   * @throws Exception if the data is invalid or contains invalid criteria
+   */
   public static QueryGenerator fromProtobuf(byte[] binaryData) throws Exception {
     QueryGeneratorProto proto = QueryGeneratorProto.parseFrom(binaryData);
 

@@ -1,0 +1,11 @@
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: flower-proxy
+    static_configs:
+      - targets: ['toxiproxy:8474']
+    metric_relabel_configs:
+      - source_labels: [proxy]
+        regex: flower-proxy
+        action: keep

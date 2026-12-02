@@ -1,0 +1,14 @@
+[
+  {
+    "name": "rabbitmq-proxy",
+    "listen": "0.0.0.0:5672",
+    "upstream": "rabbitmq:5672",
+    "enabled": true
+  },
+  {
+    "name": "flower-proxy",
+    "listen": "0.0.0.0:9092",
+    "upstream": "superlink:9093",
+    "enabled": true
+  }
+]
