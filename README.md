@@ -231,3 +231,9 @@ measurement limitations and analysis tools, and
   partitioning, RDF resources and proxy profiles.
 - `experiments/`: experiment runners and analysis scripts.
 - `tests/`: integration and other tests.
+
+## License
+
+Copyright 2026 Anonymous. Unless otherwise noted, this project is licensed
+under the [Apache License 2.0](LICENSE). Third-party baselines retain their
+own license terms; see their respective license files.
