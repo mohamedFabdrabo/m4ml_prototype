@@ -52,7 +52,10 @@ public class ServerManager extends AbstractProcessManager{
   public ServerManager(String hostRBMQ,int portRBMQ,String pathToQuery) {
     this.hostRBMQ = hostRBMQ;
     this.portRBMQ = portRBMQ;
+    long started = System.nanoTime();
     query = QueryFactory.read(pathToQuery);
+    log.info("[M4ML_TIMING] component=superlink operation=query_load duration_ns={}",
+        System.nanoTime() - started);
   }
   
   /** Creates the server component managed by this instance. */

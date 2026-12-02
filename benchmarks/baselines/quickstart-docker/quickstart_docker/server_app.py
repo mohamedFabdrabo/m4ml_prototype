@@ -12,11 +12,13 @@ from flwr.app import ArrayRecord, ConfigRecord,Context, Message, MessageType, Me
 from flwr.serverapp import Grid, ServerApp
 from flwr.serverapp.strategy import FedAvg
 from flwr.supercore.run import Run
-from quickstart_docker.task import test as test_fn
-from quickstart_docker.task import Net, load_data, load_train_data, load_eval_data, seed_randomness
+from quickstart_docker.task import (
+    Net, load_data, load_train_data, load_eval_data, log_timing, seed_randomness,
+)
 
 
 from quickstart_docker.task import Net
+from quickstart_docker.task import test as test_fn
 
 # Create ServerApp
 app = ServerApp()
@@ -63,8 +65,36 @@ class EvaluationBatchGrid(Grid):
         if not messages:
             return self._grid.send_and_receive(messages, timeout=timeout)
         evaluation = [message.metadata.message_type == MessageType.EVALUATE for message in messages]
+        phase = "evaluate" if all(evaluation) else "train" if not any(evaluation) else "mixed"
+        try:
+            server_round = messages[0].content["config"]["server-round"]
+        except (AttributeError, KeyError, TypeError):
+            server_round = "unknown"
+        client_ids = ",".join(str(message.metadata.dst_node_id) for message in messages)
+        started_ns = time.monotonic_ns()
+        replies = None
+        outcome = "error"
+        try:
+            replies = self._send_and_receive(messages, timeout, evaluation)
+            outcome = "completed"
+            return replies
+        finally:
+            log_timing(
+                "server",
+                f"{phase}_roundtrip",
+                started_ns,
+                round=server_round,
+                requested=len(messages),
+                received=len(replies) if replies is not None else 0,
+                client_ids=client_ids,
+                outcome=outcome,
+            )
+
+    def _send_and_receive(
+        self, messages: list[Message], timeout: float | None, evaluation: list[bool],
+    ) -> list[Message]:
         if not any(evaluation):
-            return self._grid.send_and_receive(messages, timeout=timeout)
+            return list(self._grid.send_and_receive(messages, timeout=timeout))
         if not all(evaluation):
             raise ValueError("Cannot batch mixed evaluation and non-evaluation messages")
 
@@ -90,6 +120,48 @@ class EvaluationBatchGrid(Grid):
                 )
             replies.extend(batch_replies)
         return replies
+
+
+class TimingFedAvg(FedAvg):
+    """FedAvg with per-round configuration and aggregation timings."""
+
+    def configure_train(
+        self, server_round: int, arrays: ArrayRecord, config: ConfigRecord, grid: Grid
+    ) -> Iterable[Message]:
+        started_ns = time.monotonic_ns()
+        outcome = "error"
+        try:
+            messages = super().configure_train(server_round, arrays, config, grid)
+            outcome = "completed"
+            return messages
+        finally:
+            log_timing(
+                "server",
+                "configure_train",
+                started_ns,
+                round=server_round,
+                outcome=outcome,
+            )
+
+    def aggregate_train(
+        self, server_round: int, replies: Iterable[Message]
+    ) -> tuple[ArrayRecord | None, MetricRecord | None]:
+        replies = list(replies)
+        started_ns = time.monotonic_ns()
+        outcome = "error"
+        try:
+            result = super().aggregate_train(server_round, replies)
+            outcome = "completed"
+            return result
+        finally:
+            log_timing(
+                "server",
+                "aggregate_train",
+                started_ns,
+                round=server_round,
+                replies=len(replies),
+                outcome=outcome,
+            )
 
 
 @app.main()
@@ -140,10 +212,12 @@ def main(grid: Grid, context: Context) -> None:
             min_train_nodes=max(1, int(min_available_nodes * fraction_train)),
             min_evaluate_nodes=min_available_nodes,
         )
-    strategy = FedAvg(fraction_train=fraction_train, **strategy_options)
+    strategy = TimingFedAvg(fraction_train=fraction_train, **strategy_options)
 
     # Start strategy, run FedAvg for `num_rounds`
     run_started = time.monotonic()
+    run_started_ns = time.monotonic_ns()
+    run_succeeded = False
     try:
         result = strategy.start(
             grid=evaluation_grid,
@@ -152,10 +226,19 @@ def main(grid: Grid, context: Context) -> None:
             train_config=ConfigRecord({"lr": lr, "proximal_mu": proximal_mu}),
             evaluate_fn=partial(evaluate, batch_size=context.run_config["batch_size"])
         )
+        run_succeeded = True
     except Exception as exc:
         print(f"[M4ML] ServerApp failed during strategy.start: {exc!r}", flush=True)
         traceback.print_exc(file=sys.stdout)
         raise
+    finally:
+        log_timing(
+            "server",
+            "strategy_run",
+            run_started_ns,
+            rounds=num_rounds,
+            outcome="completed" if run_succeeded else "error",
+        )
 
     # Save final model to disk
     print(
@@ -174,6 +257,8 @@ def main(grid: Grid, context: Context) -> None:
 
 def evaluate(server_round:int,arrays: ArrayRecord, batch_size: int) -> MetricRecord:
     evaluation_started = time.monotonic()
+    evaluation_started_ns = time.monotonic_ns()
+    evaluation_succeeded = False
     print(f"[M4ML] Global evaluation started: round={server_round}", flush=True)
     try:
         state_dict = arrays.to_torch_state_dict()
@@ -193,11 +278,21 @@ def evaluate(server_round:int,arrays: ArrayRecord, batch_size: int) -> MetricRec
             f"elapsed={time.monotonic() - evaluation_started:.1f}s",
             flush=True,
         )
-        return MetricRecord({
+        metrics = MetricRecord({
             "eval_loss": eval_loss,
             "eval_acc": eval_acc
         })
+        evaluation_succeeded = True
+        return metrics
     except Exception as exc:
         print(f"[M4ML] Global evaluation failed: round={server_round}, error={exc!r}", flush=True)
         traceback.print_exc(file=sys.stdout)
         raise
+    finally:
+        log_timing(
+            "server",
+            "global_evaluate",
+            evaluation_started_ns,
+            round=server_round,
+            outcome="completed" if evaluation_succeeded else "error",
+        )

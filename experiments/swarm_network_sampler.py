@@ -56,7 +56,9 @@ def sample(stack: str, services: set[str]) -> None:
             stats = docker_get(f"/v1.41/containers/{container_id}/stats?stream=false&one-shot=true")
             networks = stats.get("networks")
             if not isinstance(networks, dict) or not networks:
-                raise ValueError("no network counters")
+                # Containers shutting down report no counters; the last good sample is kept, and
+                # services never sampled are still reported through missing_services.
+                continue
             emit(
                 "sample", timestamp=time.time(), service=service,
                 container_id=container_id,

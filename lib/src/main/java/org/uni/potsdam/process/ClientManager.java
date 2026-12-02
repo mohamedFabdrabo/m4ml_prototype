@@ -56,8 +56,12 @@ public class ClientManager extends AbstractProcessManager{
     this.maxTTL = maxTTL;
     model = ModelFactory.createDefaultModel();
 
+    long started = System.nanoTime();
     InputStream in = RDFDataMgr.open(pathToModel);
     model.read(in,null,modelLang);
+    long elapsed = System.nanoTime() - started;
+    log.info("[M4ML_TIMING] component=supernode operation=rdf_load duration_ns={} triples={}",
+        elapsed, model.size());
   }
   
   /** Creates the client component managed by this instance. */

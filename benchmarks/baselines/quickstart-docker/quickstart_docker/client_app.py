@@ -10,7 +10,7 @@ from flwr.clientapp import ClientApp
 
 from quickstart_docker.task import Net, load_data, load_train_data, load_eval_data, seed_client
 from quickstart_docker.task import test as test_fn
-from quickstart_docker.task import train as train_fn
+from quickstart_docker.task import log_timing, train as train_fn
 
 # Flower ClientApp
 app = ClientApp()
@@ -21,9 +21,13 @@ def train(msg: Message, context: Context):
     """Train the model on local data."""
 
     task_started = time.monotonic()
+    task_started_ns = time.monotonic_ns()
+    server_round = msg.content["config"]["server-round"]
+    client_id = msg.metadata.dst_node_id
+    task_succeeded = False
     print("[M4ML] Client train task started", flush=True)
     try:
-        seed_client(context.run_config["seed"], msg.content["config"]["server-round"])
+        seed_client(context.run_config["seed"], server_round)
         # Load the model and initialize it with the received weights
         state_dict = msg.content["arrays"].to_torch_state_dict()
         model = Net(
@@ -46,14 +50,29 @@ def train(msg: Message, context: Context):
         )
 
         # Call the training function
-        train_loss = train_fn(
-            model,
-            trainloader,
-            context.run_config["local_epochs"],
-            msg.content["config"]["lr"],
-            device,
-            float(msg.content["config"]["proximal_mu"]),
-        )
+        fit_started_ns = time.monotonic_ns()
+        fit_succeeded = False
+        try:
+            train_loss = train_fn(
+                model,
+                trainloader,
+                context.run_config["local_epochs"],
+                msg.content["config"]["lr"],
+                device,
+                float(msg.content["config"]["proximal_mu"]),
+            )
+            fit_succeeded = True
+        finally:
+            log_timing(
+                "client",
+                "local_fit",
+                fit_started_ns,
+                round=server_round,
+                client_id=client_id,
+                examples=len(trainloader.dataset),
+                batches=len(trainloader),
+                outcome="completed" if fit_succeeded else "error",
+            )
 
         # Construct and return reply Message
         model_record = ArrayRecord(model.state_dict())
@@ -69,11 +88,22 @@ def train(msg: Message, context: Context):
             f"elapsed={time.monotonic() - task_started:.1f}s",
             flush=True,
         )
-        return Message(content=content, reply_to=msg)
+        reply = Message(content=content, reply_to=msg)
+        task_succeeded = True
+        return reply
     except Exception as exc:
         print(f"[M4ML] Client train task failed: {exc!r}", flush=True)
         traceback.print_exc(file=sys.stdout)
         raise
+    finally:
+        log_timing(
+            "client",
+            "train_task",
+            task_started_ns,
+            round=server_round,
+            client_id=client_id,
+            outcome="completed" if task_succeeded else "error",
+        )
 
 
 @app.evaluate()
@@ -81,9 +111,13 @@ def evaluate(msg: Message, context: Context):
     """Evaluate the model on local data."""
 
     task_started = time.monotonic()
+    task_started_ns = time.monotonic_ns()
+    server_round = msg.content["config"]["server-round"]
+    client_id = msg.metadata.dst_node_id
+    task_succeeded = False
     print("[M4ML] Client evaluate task started", flush=True)
     try:
-        seed_client(context.run_config["seed"], msg.content["config"]["server-round"])
+        seed_client(context.run_config["seed"], server_round)
         # Load the model and initialize it with the received weights
         state_dict = msg.content["arrays"].to_torch_state_dict()
         model = Net(
@@ -103,7 +137,22 @@ def evaluate(msg: Message, context: Context):
         )
 
         # Call the evaluation function
-        eval_loss, eval_acc = test_fn(model, valloader, device)
+        evaluation_started_ns = time.monotonic_ns()
+        evaluation_succeeded = False
+        try:
+            eval_loss, eval_acc = test_fn(model, valloader, device)
+            evaluation_succeeded = True
+        finally:
+            log_timing(
+                "client",
+                "local_evaluate",
+                evaluation_started_ns,
+                round=server_round,
+                client_id=client_id,
+                examples=len(valloader.dataset),
+                batches=len(valloader),
+                outcome="completed" if evaluation_succeeded else "error",
+            )
 
         # Construct and return reply Message
         metrics = {
@@ -119,8 +168,19 @@ def evaluate(msg: Message, context: Context):
             f"elapsed={time.monotonic() - task_started:.1f}s",
             flush=True,
         )
-        return Message(content=content, reply_to=msg)
+        reply = Message(content=content, reply_to=msg)
+        task_succeeded = True
+        return reply
     except Exception as exc:
         print(f"[M4ML] Client evaluate task failed: {exc!r}", flush=True)
         traceback.print_exc(file=sys.stdout)
         raise
+    finally:
+        log_timing(
+            "client",
+            "evaluate_task",
+            task_started_ns,
+            round=server_round,
+            client_id=client_id,
+            outcome="completed" if task_succeeded else "error",
+        )

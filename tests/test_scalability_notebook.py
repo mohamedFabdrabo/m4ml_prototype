@@ -1,6 +1,9 @@
+import ast
 import json
+import re
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
@@ -152,6 +155,104 @@ class ScalabilityNotebookTests(unittest.TestCase):
         self.assertEqual(traffic["MNIST - Normal - FLOWER"], [2])
         for axis in combined.axes:
             self.assertIn("Partial run", axis.get_legend_handles_labels()[1])
+
+    def test_selection_comparison_handles_fine_class_and_older_logs(self):
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+
+        notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
+        source = "".join(notebook["cells"][10]["source"])
+        function = next(node for node in ast.parse(source).body
+                        if isinstance(node, ast.FunctionDef) and node.name == "analyze_cifar100_selection")
+        namespace = {}
+        exec(compile(ast.Module(body=[function], type_ignores=[]), str(NOTEBOOK), "exec"), namespace)
+        (self.root / "experiments").mkdir()
+        (self.root / "experiments" / "run_compose.py").touch()
+        path_assignment = next(node for node in function.body if isinstance(node, ast.Assign)
+                               and any(isinstance(target, ast.Name) and target.id == "paths"
+                                       for target in node.targets))
+        paths = {ast.literal_eval(key): self.root / ast.literal_eval(value.right)
+                 for key, value in zip(path_assignment.value.keys, path_assignment.value.values)}
+        for name, path in paths.items():
+            (path / "logs").mkdir(parents=True)
+            (path / "status.json").write_text(json.dumps({"training_completed": True}))
+            (path / "training_summary.json").write_text(json.dumps({
+                "configured_rounds": 2, "finished_rounds": 2,
+                "strategy_elapsed_s": 60 if name == "RDF" else 120,
+            }))
+            (path / "metrics.csv").write_text("round,global_eval_acc\n0,0.01\n1,0.1\n2,0.2\n")
+            for client in range(10):
+                (path / "logs" / f"super_node_{client}.log").write_text(
+                    ("Client train task started\nClient train data loaded: examples=1\n"
+                     "Client train task completed\n") * (2 if client < 7 else 0)
+                )
+        log = paths["RDF"] / "logs" / "superlink.log"
+        common = ("ServerApp starting: fraction_train=0.7\n" +
+                  "".join(f"RDF selection round={round_} partitions={list(range(7))} nodes=\n"
+                          for round_ in (1, 2)) +
+                  "".join(f"Validation accuracy: round={round_} accuracy=0.1\n"
+                          for round_ in range(3)))
+        fine = {label: 0.5 for label in range(100)}
+        self.addCleanup(plt.close, "all")
+        with patch.object(Path, "cwd", return_value=self.root), \
+             patch.object(plt, "show"), patch("IPython.display.display"):
+            log.write_text(common + f"Validation fine-class errors: round=2 {fine}\n")
+            namespace["analyze_cifar100_selection"]()
+            axis = plt.gcf().axes[-1]
+            self.assertIn("estimated time", axis.get_title())
+            self.assertIn("not measured", axis.get_title())
+            lines = {line.get_label(): line for line in axis.lines}
+            self.assertEqual(list(lines["RDF"].get_xdata()), [0, 0.5, 1])
+            self.assertEqual(list(lines["Random"].get_xdata()), [0, 1, 2])
+            self.assertEqual(list(lines["RDF"].get_ydata()), [1, 10, 20])
+            plt.close("all")
+            log.write_text(common)
+            namespace["analyze_cifar100_selection"]()
+            self.assertEqual(len(plt.gcf().axes[-1].lines), 2)
+            plt.close("all")
+            del fine[99]
+            log.write_text(common + f"Validation fine-class errors: round=2 {fine}\n")
+            with self.assertRaisesRegex(ValueError, "fine-class validation errors"):
+                namespace["analyze_cifar100_selection"]()
+            log.write_text(common)
+            summary_path = paths["RDF"] / "training_summary.json"
+            summary = json.loads(summary_path.read_text())
+            summary["strategy_elapsed_s"] = None
+            summary_path.write_text(json.dumps(summary))
+            with self.assertRaisesRegex(ValueError, "no valid strategy elapsed time"):
+                namespace["analyze_cifar100_selection"]()
+
+    def test_monitor_timing_sums_operations_and_rejects_incomplete_logs(self):
+        notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
+        source = next(
+            "".join(cell["source"])
+            for cell in notebook["cells"]
+            if cell["cell_type"] == "code" and "def parse_monitor_timing(" in "".join(cell["source"])
+        )
+        function = next(
+            node for node in ast.parse(source).body
+            if isinstance(node, ast.FunctionDef) and node.name == "parse_monitor_timing"
+        )
+        namespace = {"re": re, "datetime": datetime}
+        exec(compile(ast.Module(body=[function], type_ignores=[]), str(NOTEBOOK), "exec"), namespace)
+        parse = namespace["parse_monitor_timing"]
+        log = self.root / "monitor.log"
+        lines = ["2026-01-01T00:00:00.000000Z RECEIVE : CLIENT_METADATA:client\n"]
+        for operation in ("rdf_parse", "graph_insert", "query_parse", "sparql_select", "query_serialize"):
+            lines.append(f"2026-01-01T00:00:01.000000Z [M4ML_TIMING] operation={operation} duration_ns=100000000\n")
+        lines.append(
+            "2026-01-01T00:00:02.000000Z [M4ML_TIMING] operation=broker_publish_confirm "
+            "duration_ns=100000000 type=SERVER_QUERY routed=true\n"
+        )
+        log.write_text("".join(lines), encoding="utf-8")
+        result = parse(log, 1)
+        self.assertAlmostEqual(result["sparql_select"], 0.1)
+        self.assertAlmostEqual(result["window"], 2.0)
+        self.assertAlmostEqual(result["unattributed"], 1.4)
+        log.write_text("".join(lines[:-1]), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "Incomplete discovery"):
+            parse(log, 1)
 
 
 if __name__ == "__main__":

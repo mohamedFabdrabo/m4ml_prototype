@@ -3,6 +3,7 @@
 import hashlib
 import json
 import random
+import time
 from pathlib import Path
 
 import numpy as np
@@ -15,6 +16,15 @@ from torch.utils.data import DataLoader, TensorDataset
 from torchvision.transforms import Compose, Normalize, ToTensor
 from datasets import concatenate_datasets, load_from_disk
 from PIL import Image as PILImage
+
+
+def log_timing(component: str, operation: str, started_ns: int, **fields: object) -> None:
+    details = " ".join(f"{key}={value}" for key, value in fields.items())
+    print(
+        f"[M4ML_TIMING] component={component} operation={operation} "
+        f"duration_ns={time.monotonic_ns() - started_ns} {details}".rstrip(),
+        flush=True,
+    )
 
 
 def seed_randomness(seed: int) -> None:

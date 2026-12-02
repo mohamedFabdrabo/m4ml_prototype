@@ -29,12 +29,20 @@ public class BasicConnector extends VolatileConnector {
   @Override
   public void connect() {
     super.connect();
+    long started = System.nanoTime();
     baker.setIdentifier(queueName);
+    log.info("[M4ML_TIMING] component=supernode operation=rdf_identifier duration_ns={} client_id={}",
+        System.nanoTime() - started, queueName);
     tryToExecute(() -> {
+      long serializationStarted = System.nanoTime();
+      byte[] metadata = baker.serialize();
+      long elapsed = System.nanoTime() - serializationStarted;
+      log.info("[M4ML_TIMING] component=supernode operation=rdf_serialize duration_ns={} client_id={} bytes={} triples={}",
+          elapsed, queueName, metadata.length, baker.model.size());
       publish(new Message( 
         MessageType.CLIENT_METADATA,
     "monitor.metadata",
-        baker.serialize())
+        metadata)
         .withId(queueName)
         .withCorrelationId(java.util.UUID.randomUUID().toString()));
     });

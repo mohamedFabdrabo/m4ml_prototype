@@ -131,6 +131,8 @@ public abstract class Connector implements Connectable {
    * @return {@code true} if routing succeeded
    */
   public boolean publish(Message message) {
+    boolean discovery = message.type == MessageType.CLIENT_METADATA || message.type == MessageType.SERVER_QUERY;
+    long started = discovery ? System.nanoTime() : 0;
     tryToExecute(() -> {
       var properties = new AMQP.BasicProperties().builder().type(message.type.toString());
       if(message.correlationId != null ) {
@@ -153,7 +155,12 @@ public abstract class Connector implements Connectable {
       );
       outChannel.waitForConfirmsOrDie(PUBLISH_TIMEOUT_MILLIS);
     });
-    return !routingFailed.getAndSet(false);
+    boolean routed = !routingFailed.getAndSet(false);
+    if (discovery) {
+      log.info("[M4ML_TIMING] operation=broker_publish_confirm duration_ns={} type={} id={} message_id={} routed={}",
+          System.nanoTime() - started, message.type, message.id, message.correlationId, routed);
+    }
+    return routed;
   }
 
   /**

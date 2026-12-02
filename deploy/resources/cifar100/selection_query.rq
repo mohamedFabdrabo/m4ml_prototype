@@ -1,0 +1,19 @@
+PREFIX ex: <https://m4ml.example/selection/>
+
+SELECT ?fingerprint ?participations (SUM(?weight * (?count / ?total) / (1.0 + ?covered)) / ?penalty AS ?score)
+WHERE {
+  ?client a ex:Client ;
+          ex:fingerprint ?fingerprint ;
+          ex:available true ;
+          ex:participations ?participations ;
+          ex:penalty ?penalty ;
+          ex:hasClassDistribution ?distribution .
+  ?distribution ex:fineClass ?class ;
+                ex:count ?count .
+  ?class ex:total ?total ;
+         ex:weight ?weight ;
+         ex:covered ?covered .
+}
+GROUP BY ?fingerprint ?participations ?penalty
+ORDER BY DESC(?score) ASC(?participations) ASC(?fingerprint)
+LIMIT 1

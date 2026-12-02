@@ -63,7 +63,10 @@ public class Client extends RDFProcessor {
   protected void processMessage(Message message,Connector connector) {
     switch(message.type) {
       case SERVER_QUERY -> {
+        long started = System.nanoTime();
         Query serverQuery = QueryFactory.create(new String(message.body));
+        log.info("[M4ML_TIMING] component=supernode operation=query_parse duration_ns={} server_id={} message_id={}",
+            System.nanoTime() - started, message.id, message.correlationId);
         QueryInfo info = new QueryInfo(serverQuery,message.id, Instant.now());
         queryQueue.add(info);
       }

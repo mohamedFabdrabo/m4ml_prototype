@@ -23,7 +23,10 @@ public class ServerConnector extends VolatileConnector {
    */
   public ServerConnector(String hostRBMQ,int port, Query query,ArrayBlockingQueue<Message> queue) throws IOException {
     super(hostRBMQ,port,queue);
+    long started = System.nanoTime();
     this.serverInfo = query.serialize().getBytes();
+    log.info("[M4ML_TIMING] component=superlink operation=query_serialize duration_ns={} bytes={}",
+        System.nanoTime() - started, serverInfo.length);
   }
 
   /** Connects and publishes the server discovery query. */

@@ -130,6 +130,153 @@ For the paired proxy and direct filenames, seed settings, registration minimum,
 and monitoring limitations, see
 [`experiments/README.md`](../experiments/README.md#paired-proxy-variants).
 
+#### CIFAR-100 dynamic selection experiment
+
+`scalability/m4ml/cifar100_10_selection.yaml` uses the separate
+`benchmarks/baselines/m4ml_selection` Flower app and the existing ten CIFAR-100
+partitions. It does not change `lib/`, `app/`, or the quickstart baseline.
+The middleware's existing query admits all ten nodes; a new Flower strategy
+executes `resources/cifar100/selection_query.rq` on its own RDF graph, not in
+the middleware monitor.
+
+The server reads the mounted training partitions to build an in-memory graph of
+actual fine-class sample counts. This centralized access is an
+experiment assumption, not a privacy-preserving deployment. Each partition is
+split reproducibly by class: roughly 10% is reserved for validation, with at
+least one training example retained for each present class. Both RDF and random
+modes use this same split. The existing test partitions remain separate from
+selection and are used for reported global test accuracy.
+
+Before each round the strategy obtains each node's partition fingerprint. In
+round one, SPARQL retrieves the fine-class counts and Python checks all 120
+seven-client combinations, choosing the one with the smallest total-variation
+distance from the full training distribution. Ties use fingerprint order.
+The untrained model's validation errors do not affect this initial choice.
+
+After each round, the server evaluates the global model on the held-out
+validation split and records the error rate of every fine class. From round
+two, SPARQL greedily selects seven clients, updating coverage after each choice.
+For class `j`, its weight is `1 + validation_error[j]`, and a client's
+contribution is its share of that class's training samples, discounted by
+`1 +` the class share already selected in the current round. The sum of
+these contributions is divided by `1 + completed_participations / (round - 1)`.
+This soft penalty discourages repeated selection but does not force rotation.
+FedAvg still weights model updates by client sample count. Participation counts
+advance only after successful aggregation. The selected fingerprints, Flower
+node IDs, initial distribution distance, and validation errors are logged.
+
+The initial optimization guarantees only the closest class histogram among the
+available combinations, not the best first-round accuracy. Later selection is
+a heuristic and does not guarantee an accuracy advantage or improvement in
+every round. Exact class counts reveal label distributions; no privacy
+protection is provided.
+Each run also saves its initial RDF graph and final model under a uniquely
+named directory in `deploy/compose/logs/selection_runs/`; its path is logged.
+
+Build the existing `node:v2.0` base first if needed, then build the dedicated
+server image (which adds RDFLib):
+
+```bash
+docker compose -f deploy/compose/scalability/m4ml/cifar100_10_selection.yaml build monitor
+docker compose -f deploy/compose/scalability/m4ml/cifar100_10_selection.yaml build superlink
+```
+
+Run the two modes sequentially with the same seed and hardware:
+
+```bash
+M4ML_SELECTION_MODE=rdf python3 experiments/run_compose.py \
+  -f deploy/compose/scalability/m4ml/cifar100_10_selection.yaml \
+  -o results/runs/selection/rdf
+M4ML_SELECTION_MODE=random python3 experiments/run_compose.py \
+  -f deploy/compose/scalability/m4ml/cifar100_10_selection.yaml \
+  -o results/runs/selection/random
+```
+
+For a direct Flower FedAvg baseline with random selection and no M4ML
+middleware, use the corresponding selection-benchmark Compose file:
+
+```bash
+python3 experiments/run_compose.py \
+  -f deploy/compose/scalability/flower/cifar100_10_selection.yaml \
+  -o results/runs/client_selection/flower/cifar100_10
+```
+
+This direct baseline extends `flower/cifar100_10_no_proxy.yaml`, uses the
+same selection app, data splits and configured training settings, and forces
+`M4ML_SELECTION_MODE=random` and `M4ML_ALGORITHM=FedAvg`. The app still builds
+the RDF graph and computes validation metrics in random mode, but does not use
+SPARQL to select clients. The Compose files share a fixed `superlink` container
+name and must not run simultaneously. The benchmark and datasets are mounted,
+not snapshotted, so verify they have not changed when comparing saved runs.
+
+Use `sudo -E` if needed for Docker access. The runner removes containers for
+the selected Compose project; do not run it while that project is in use.
+Fixed container names also require sequential execution. Both modes use
+FedAvg, 50 rounds and seven training clients per round with the current
+configuration, but the RDF mode incurs
+identity-query and SPARQL overhead. Check completed rounds and client failures,
+compare `global_eval_acc` across multiple paired seeds, and report client
+sample counts as well as accuracy. Existing scalability results use the full
+training partitions, so they are not a matched baseline for this split.
+To repeat with another seed, change `seed` in the selection app's
+`pyproject.toml` and run both modes with that same value. Node registration
+order and GPU execution can still vary. Do not tune the selection heuristic
+using the reported test accuracy. Although test accuracy is logged each round
+for monitoring, use held-out validation metrics to choose hyperparameters,
+checkpoints, and selection variants before reporting final test results.
+
+#### Measuring discovery and selection overhead
+
+Rebuild the mounted Java application with `gradle :app:installDist` before
+collecting new runs. The runner saves each service's output under the run's
+`logs/` directory. Search for `[M4ML_TIMING]`: Java records monotonic elapsed
+wall time in `duration_ns`; the shared Python quickstart uses the same unit,
+while the separate CIFAR-100 selection app uses `duration_s`. Timings are not
+CPU time and include scheduling or contention. Java logs describe completed
+operations; Python phase timings also record `outcome=error` when an operation
+raises.
+
+* Supernodes log RDF file loading, identifier insertion, Turtle serialization,
+  and forwarded query parsing. The scalability Compose files load an existing
+  Turtle file: `rdf_load` is **not** the cost of generating that file.
+* The SuperLink logs discovery query loading and serialization. The monitor
+  logs incoming RDF parsing, named-graph insertion, query parsing and
+  serialization, and `sparql_select` on either the union graph or one client
+  graph. A union query can return multiple clients; later arrivals are checked
+  individually. Query timings include consuming the result set.
+* Discovery `broker_publish_confirm` includes the publish, confirmation,
+  retries and waiting; it is not pure network transit. Correlate existing
+  `PUBLISH` and `RECEIVE` events using their message IDs and container
+  timestamps to estimate delivery intervals. Flower request/response events can
+  likewise be paired by correlation ID, but their round trips include broker,
+  queueing and application processing. Docker timestamps require synchronized
+  host clocks for cross-host comparisons.
+* The shared quickstart app logs per-round `configure_train`,
+  `train_roundtrip`, and `aggregate_train` durations in `superlink.log`.
+  `train_roundtrip` includes delivery, client task execution, and waiting for
+  replies. Supernodes log `local_fit` and the broader `train_task` duration;
+  the latter also includes model/data setup and reply construction. Evaluation
+  has corresponding `evaluate_roundtrip`, `local_evaluate`, and
+  `evaluate_task` events, while the SuperLink logs `global_evaluate`.
+  Match events by round and client ID. Client work overlaps the server
+  round-trip, so do not sum those durations as exclusive wall-clock time.
+* The separate CIFAR-100 selection app logs partition loading/splitting, RDF
+  graph construction and saving, validation, per-round client identity
+  round trips, seven SPARQL queries combined, and the total selection call.
+  `selection_total` includes query time; do not add them together. Identity
+  round trips and validation are not SPARQL time. Python output can be
+  buffered, so use the recorded durations and round numbers, not Docker
+  timestamps, for these measurements. Random mode also builds and saves the
+  graph and runs validation, so it does not eliminate these shared costs.
+
+Network byte counters in `network_summary.json` are sampled per-container
+interface totals, not latency or unique network traffic; forwarded bytes appear
+at multiple hops and the last sample may miss later traffic. Compare completed,
+matched runs with the same data, training configuration and hardware; report
+timing distributions, startup versus per-round costs, and repeated-run
+variation. Instrumentation itself adds overhead. Existing runs cannot acquire
+these new operation timings retroactively.
+
 #### Provisional MNIST/10-client follow-up experiments
 
 `other-experiments/m4ml/` and `other-experiments/flower/` contain matching

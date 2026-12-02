@@ -22,35 +22,60 @@ def load_grid_with_stubs():
     serverapp.ServerApp.return_value.main.return_value = lambda function: function
     run = types.ModuleType("flwr.supercore.run")
     run.Run = object
+    class FedAvgStub:
+        def configure_train(self, server_round, arrays, config, grid):
+            return []
+
+        def aggregate_train(self, server_round, replies):
+            return None, None
+
+    strategy = types.ModuleType("flwr.serverapp.strategy")
+    strategy.FedAvg = FedAvgStub
+    timing_logger = MagicMock()
+    task = MagicMock()
+    task.log_timing = timing_logger
     modules = {
         "flwr": types.ModuleType("flwr"),
         "flwr.app": app,
         "flwr.serverapp": serverapp,
         "flwr.supercore": types.ModuleType("flwr.supercore"),
         "flwr.supercore.run": run,
-        "flwr.serverapp.strategy": MagicMock(),
+        "flwr.serverapp.strategy": strategy,
         "torch": MagicMock(),
         "quickstart_docker": MagicMock(),
-        "quickstart_docker.task": MagicMock(),
+        "quickstart_docker.task": task,
     }
     spec = importlib.util.spec_from_file_location("test_evaluation_grid_module", GRID_FILE)
     module = importlib.util.module_from_spec(spec)
     with patch.dict(sys.modules, modules):
         spec.loader.exec_module(module)
-    return module
+    return module, timing_logger
 
 
 def message(node, message_type="evaluate"):
     return types.SimpleNamespace(metadata=types.SimpleNamespace(
         dst_node_id=node, message_type=message_type,
-    ))
+    ), content={"config": {"server-round": 3}})
 
 
 class EvaluationBatchTests(unittest.TestCase):
     def setUp(self):
-        self.module = load_grid_with_stubs()
+        self.module, self.timing_logger = load_grid_with_stubs()
         self.grid = MagicMock()
         self.grid.send_and_receive.side_effect = lambda messages, **kwargs: list(messages)
+
+    def test_logs_roundtrip_phase_and_client_ids(self):
+        messages = [message(7, "train"), message(9, "train")]
+        replies = self.module.EvaluationBatchGrid(self.grid, 0.2).send_and_receive(messages)
+
+        self.assertEqual(replies, messages)
+        call = self.timing_logger.call_args
+        self.assertEqual(call.args[:2], ("server", "train_roundtrip"))
+        self.assertEqual(call.kwargs["round"], 3)
+        self.assertEqual(call.kwargs["requested"], 2)
+        self.assertEqual(call.kwargs["received"], 2)
+        self.assertEqual(call.kwargs["client_ids"], "7,9")
+        self.assertEqual(call.kwargs["outcome"], "completed")
 
     def test_evaluates_every_client_once_in_bounded_sequential_batches(self):
         for count, fraction, expected in ((90, 0.1, 9), (90, 0.2, 18),

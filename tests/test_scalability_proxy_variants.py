@@ -1,4 +1,5 @@
 import copy
+import json
 import shutil
 import subprocess
 import unittest
@@ -24,6 +25,37 @@ def command_replace(command, before, after):
 
 
 class ScalabilityProxyVariantTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("docker"), "Docker CLI is not installed")
+    def test_direct_flower_selection_matches_client_data_and_uses_random_fedavg(self):
+        def resolved(path):
+            output = subprocess.run(
+                ["docker", "compose", "-f", str(path), "config", "--format", "json"],
+                check=True, capture_output=True, text=True,
+            )
+            return json.loads(output.stdout)["services"]
+
+        direct = resolved(SCALABILITY / "flower/cifar100_10_selection.yaml")
+        original = resolved(SCALABILITY / "flower/cifar100_10_no_proxy.yaml")
+        middleware = resolved(SCALABILITY / "m4ml/cifar100_10_selection.yaml")
+        nodes = [f"super_node_{index}" for index in range(10)]
+        self.assertEqual(set(direct), {"superlink", *nodes})
+        link = direct["superlink"]
+        self.assertEqual(link["environment"]["M4ML_SELECTION_MODE"], "random")
+        self.assertEqual(link["environment"]["M4ML_ALGORITHM"], "FedAvg")
+        self.assertEqual(link["environment"]["M4ML_MIN_AVAILABLE_NODES"], "10")
+        self.assertEqual(link["environment"]["M4ML_NUM_CLASSES"], "100")
+        self.assertEqual(link["image"], middleware["superlink"]["image"])
+        mounts = lambda service: {volume["target"]: volume["source"] for volume in service["volumes"]}
+        for target in ("/quickstart-docker", "/quickstart-docker/partition_eval", "/partitions_train"):
+            self.assertEqual(mounts(link)[target], mounts(middleware["superlink"])[target])
+        self.assertTrue(next(volume["read_only"] for volume in link["volumes"]
+                             if volume["target"] == "/partitions_train"))
+        for node in nodes:
+            with self.subTest(node=node):
+                self.assertEqual(direct[node], original[node])
+                for target in ("/partition_train", "/partition_eval"):
+                    self.assertEqual(mounts(direct[node])[target], mounts(middleware[node])[target])
+
     def test_new_variants_preserve_original_workloads(self):
         for system in ("flower", "m4ml"):
             no_proxy_cases = (*SMALL, *(("minst_50", "minst_90") if system == "m4ml" else ()))
